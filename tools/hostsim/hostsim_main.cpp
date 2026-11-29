@@ -18,30 +18,30 @@
 #define MKDIR(p) mkdir(p, 0755)
 #endif
 
-// // A healthy-looking 5-cell 18 V pack: illustrative values only, not a real capture.
-// static void fixturePack() {
-//   bat = BatteryData();
-//   bat.valid = true;
-//   strcpy(bat.model, "BL1850B");
-//   bat.commandVersion[0] = 0;
-//   const uint8_t rom[8] = { 0x2C, 0x41, 0x7E, 0x13, 0x00, 0x00, 0x00, 0x9A };
-//   memcpy(bat.romId, rom, 8);
-//   bat.chargeCount = 127;
-//   bat.mfgYear = 2021; bat.mfgMonth = 6; bat.mfgDay = 14;
-//   bat.asmY = 21; bat.asmM = 6; bat.asmD = 2;
-//   bat.capacityAh = 5.0f;
-//   bat.batteryType = 0;
-//   bat.overloadPct = 12; bat.overdischargePct = 8; bat.healthEstPct = 87;
-//   const float c[5] = { 3.980f, 3.978f, 3.991f, 3.962f, 3.986f };
-//   float sum = 0, mn = 9, mx = 0;
-//   for (int i = 0; i < 5; i++) { bat.cell[i] = c[i]; sum += c[i]; if (c[i] < mn) mn = c[i]; if (c[i] > mx) mx = c[i]; }
-//   bat.packVoltage = sum; bat.cellDiff = mx - mn;
-//   bat.tempCell = 22.4f; bat.tempMosfet = 23.1f; bat.boardTempValid = true;
-//   bat.extValid = true; bat.socRaw = 812; bat.odEventCount = 3; bat.olEventCount = 5;
-//   bat.odWearPct = round5up(bat.odEventCount, bat.chargeCount);
-//   bat.olWearPct = round5up(bat.olEventCount, bat.chargeCount);
-//   cellCount = 5;
-// }
+// A healthy-looking 5-cell 18 V pack: illustrative values only, not a real capture.
+static void fixturePack() {
+  bat = BatteryData();
+  bat.valid = true;
+  strcpy(bat.model, "BL1850B");
+  bat.commandVersion[0] = 0;
+  const uint8_t rom[8] = { 0x2C, 0x41, 0x7E, 0x13, 0x00, 0x00, 0x00, 0x9A };
+  memcpy(bat.romId, rom, 8);
+  bat.chargeCount = 127;
+  bat.mfgYear = 2021; bat.mfgMonth = 6; bat.mfgDay = 14;
+  bat.asmY = 21; bat.asmM = 6; bat.asmD = 2;
+  bat.capacityAh = 5.0f;
+  bat.batteryType = 0;
+  bat.overloadPct = 12; bat.overdischargePct = 8; bat.healthEstPct = 87;
+  const float c[5] = { 3.980f, 3.978f, 3.991f, 3.962f, 3.986f };
+  float sum = 0, mn = 9, mx = 0;
+  for (int i = 0; i < 5; i++) { bat.cell[i] = c[i]; sum += c[i]; if (c[i] < mn) mn = c[i]; if (c[i] > mx) mx = c[i]; }
+  bat.packVoltage = sum; bat.cellDiff = mx - mn;
+  bat.tempCell = 22.4f; bat.tempMosfet = 23.1f; bat.boardTempValid = true;
+  bat.extValid = true; bat.socRaw = 812; bat.odEventCount = 3; bat.olEventCount = 5;
+  bat.odWearPct = round5up(bat.odEventCount, bat.chargeCount);
+  bat.olWearPct = round5up(bat.olEventCount, bat.chargeCount);
+  cellCount = 5;
+}
 
 // ---------- fictional packs (raw facts, illustrative values, not captures) ----------
 static void frameWithLock(uint8_t *f, bool n34) {
