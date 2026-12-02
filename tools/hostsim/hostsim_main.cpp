@@ -205,7 +205,7 @@ static bool isFixedPackScreen(int idx) {
   switch (idx) {
     case 0:  case 7:  case 15: case 16: case 17:
     case 19: case 20: case 21: case 22: case 23:
-    case 24: case 25: case 26: case 28:
+    case 24: case 25: case 26: case 27: case 28:
       return true;
     default:
       return false;

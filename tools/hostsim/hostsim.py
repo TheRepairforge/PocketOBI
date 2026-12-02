@@ -45,7 +45,6 @@ def find_gfx(explicit):
     for c in cands:
         if not c:
             continue
-        # 旧構成（ライブラリ直下）と新構成（src/ 以下）の両方をチェック
         for sub in (c, os.path.join(c, "src")):
             if os.path.isfile(os.path.join(sub, "Adafruit_GFX.cpp")):
                 return sub
