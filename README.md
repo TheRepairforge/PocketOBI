@@ -113,7 +113,7 @@ runs on the [ES3C28P](#alternative-board-es3c28p-esp32-s3) (ESP32-S3, capacitive
 
 The **Asia build** of the firmware shows the whole UI in Japanese, Korean, Vietnamese,
 Simplified or Traditional Chinese, with English kept to find your way (Settings → Language → EN / JA / KO / VI /
-ZH / TW; French, German and Spanish are in the standard build). The Japanese and Korean texts are
+ZH / TW; French, German, Spanish, Polish and Russian are in the standard build). The Japanese and Korean texts are
 **first drafts that no native speaker has reviewed**: expect stiff phrasing and some wrong repair
 vocabulary. I read neither language, so I cannot judge them myself. The Vietnamese one was written
 by a Vietnamese user, without accents (the device fonts have none), and the Chinese one by a
