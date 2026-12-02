@@ -43,8 +43,11 @@ def find_gfx(explicit):
     for docs in (os.path.join(home, "Documents"), os.path.join(home, "OneDrive", "Documents")):
         cands += sorted(glob.glob(os.path.join(docs, "Arduino", "libraries", "Adafruit*GFX*")), reverse=True)
     for c in cands:
-        if c and os.path.isfile(os.path.join(c, "Adafruit_GFX.cpp")):
-            return c
+        if not c:
+            continue
+        for sub in (c, os.path.join(c, "src")):
+            if os.path.isfile(os.path.join(sub, "Adafruit_GFX.cpp")):
+                return sub
     sys.exit("Adafruit GFX Library not found: install it (Arduino IDE / pio) or pass --gfx <dir>")
 
 

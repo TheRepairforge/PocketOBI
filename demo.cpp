@@ -30,7 +30,7 @@ static void base() {
   bat.asmY = 21; bat.asmM = 6; bat.asmD = 2;
   bat.capacityAh = 5.0f;
   bat.overloadPct = 12; bat.overdischargePct = 8; bat.healthEstPct = 87;
-  const float c[5] = { 3.98f, 3.97f, 3.99f, 3.96f, 3.98f };
+  const float c[5] = { 3.980f, 3.978f, 3.991f, 3.962f, 3.986f };
   for (int i = 0; i < 5; i++) bat.cell[i] = c[i];
   bat.tempCell = 22.4f; bat.tempMosfet = 23.1f; bat.boardTempValid = true;
   bat.extValid = true; bat.socRaw = 812; bat.odEventCount = 3; bat.olEventCount = 5;
@@ -48,7 +48,7 @@ static void fxHealthy() { base(); finish(); }
 static void fxLocked()  { base(); frameWithLock(bat.msg, true); bat.chargerLocked = true; bat.locked = true; bat.errorCode = 0x03; finish(); }
 static void fxFault()   {
   base();
-  bat.cell[2] = 2.31f; bat.cell[0] = 3.71f; bat.cell[1] = 3.70f; bat.cell[3] = 3.72f; bat.cell[4] = 3.71f;
+  bat.cell[2] = 2.317f; bat.cell[0] = 3.717f; bat.cell[1] = 3.707f; bat.cell[3] = 3.727f; bat.cell[4] = 3.717f;
   bat.tempCell = -30.0f; bat.tempMosfet = 24.0f;
   bat.odEventCount = 41; bat.olEventCount = 9; bat.healthEstPct = 38; bat.chargeCount = 612; finish();
 }

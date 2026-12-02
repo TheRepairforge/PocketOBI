@@ -452,6 +452,17 @@ void stepListCard(int y, int h, const char *label, const char *const *steps, int
 }
 
 // ---------- Cell bar group ----------
+// Advance width of an ASCII string in a GFX font: the sum of the glyphs' xAdvance, not the ink box.
+// FreeSans digits all advance the same, so values right-aligned on it keep their decimal points in one
+// column; on the ink box a trailing "1" (less ink on its right) pushed its row's point to the right (PR #48).
+static int gfxAdvance(const GFXfont *f, const char *s) {
+  int w = 0;
+  for (; *s; s++) {
+    const uint8_t c = (uint8_t)*s;
+    if (c >= f->first && c <= f->last) w += f->glyph[c - f->first].xAdvance;
+  }
+  return w;
+}
 void cellBarGroup(int x, int y, int w, int h, const char *label, const char *caption,
                   const float *v, const uint16_t *col, int n, float vMin, float vMax, int dp) {
   drawCard(x, y, w, h, false, RADIUS_MD);
@@ -462,7 +473,7 @@ void cellBarGroup(int x, int y, int w, int h, const char *label, const char *cap
   const int top = y + SP_5, pitch = (y + h - SP_1 - top) / n;
   const int ix = x + SP_2, iw = w - 2 * SP_2;
   const char *widest = dp >= 3 ? "0.000" : "0.00";              // the value column is sized to dp
-  const int vw = big ? gfxWidth(FONT_LEVEL3_REG, widest) : txtW(widest, 1);
+  const int vw = big ? gfxAdvance(FONT_LEVEL3_REG, widest) : txtW(widest, 1);
   const int barx = ix + SP_5, barw = iw - SP_5 - vw - SP_2, bh = pitch - 4 < 8 ? pitch - 4 : 8;
   for (int i = 0; i < n; i++) {
     const int ry = top + i * pitch, mid = ry + pitch / 2;
@@ -474,7 +485,7 @@ void cellBarGroup(int x, int y, int w, int h, const char *label, const char *cap
     drawProgress(barx, mid - bh / 2, barw, bh, pct, col[i]);
     const uint16_t vc = none ? COL_MUTED2 : (col[i] == COL_GREEN ? COL_TEXT : col[i]);
     if (none) strcpy(t, "--"); else snprintf(t, sizeof(t), "%.*f", dp >= 3 ? 3 : 2, v[i]);
-    if (big) gfxText(FONT_LEVEL3_REG, ix + iw - gfxWidth(FONT_LEVEL3_REG, t), mid + 5, t, vc);
+    if (big) gfxText(FONT_LEVEL3_REG, ix + iw - gfxAdvance(FONT_LEVEL3_REG, t), mid + 5, t, vc);
     else     drawCaption(ix + iw - txtW(t, 1), mid - 4, t, vc);
   }
 }

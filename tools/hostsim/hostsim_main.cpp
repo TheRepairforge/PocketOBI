@@ -32,7 +32,7 @@ static void fixturePack() {
   bat.capacityAh = 5.0f;
   bat.batteryType = 0;
   bat.overloadPct = 12; bat.overdischargePct = 8; bat.healthEstPct = 87;
-  const float c[5] = { 3.98f, 3.97f, 3.99f, 3.96f, 3.98f };
+  const float c[5] = { 3.980f, 3.978f, 3.991f, 3.962f, 3.986f };
   float sum = 0, mn = 9, mx = 0;
   for (int i = 0; i < 5; i++) { bat.cell[i] = c[i]; sum += c[i]; if (c[i] < mn) mn = c[i]; if (c[i] > mx) mx = c[i]; }
   bat.packVoltage = sum; bat.cellDiff = mx - mn;
@@ -91,10 +91,10 @@ static void sBattery(int page) { state = BATTERY; batteryPage = page; }
 // A 14.4 V LXT pack (#28): 4S, cell 5 reads 0, read-only. Illustrative values, not a capture.
 static void sPack14(bool locked) {
   strcpy(bat.model, "BL1415N"); bat.capacityAh = 1.5f; cellCount = 4;
-  const float c[4] = { 3.95f, 3.96f, 3.95f, 3.96f };
+  const float c[4] = { 3.950f, 3.961f, 3.953f, 3.964f };
   float sum = 0;
   for (int i = 0; i < 4; i++) { bat.cell[i] = c[i]; sum += c[i]; }
-  bat.cell[4] = 0.0f; bat.packVoltage = sum; bat.cellDiff = 0.01f;
+  bat.cell[4] = 0.0f; bat.packVoltage = sum; bat.cellDiff = 0.014f;
   memset(bat.msg, 0, 32);
   if (locked) { bat.msg[21] = 0x7E; bat.chargerLocked = true; }
 }
@@ -104,6 +104,19 @@ static void sHybrid() {
   bat.boardTempValid = false;
   memset(bat.msg, 0, 32); bat.msg[21] = 0x7E; bat.chargerLocked = true;
 }
+// Replace the fixture's cells (5S) and recompute what the decoder derives from them. Illustrative values.
+static void sCells(float c1, float c2, float c3, float c4, float c5) {
+  const float c[5] = { c1, c2, c3, c4, c5 };
+  float sum = 0, mn = 9, mx = 0;
+  for (int i = 0; i < 5; i++) { bat.cell[i] = c[i]; sum += c[i]; if (c[i] < mn) mn = c[i]; if (c[i] > mx) mx = c[i]; }
+  bat.packVoltage = sum; bat.cellDiff = mx - mn;
+}
+// A BMS that memorised a fault (latched marker), with the event counts that pick the reason line.
+static void sLatched(uint16_t od, uint16_t ol, uint8_t healthPct) {
+  bat.latchedFault = true; bat.odEventCount = od; bat.olEventCount = ol; bat.healthEstPct = healthPct;
+}
+// A toast over the Repair diagnosis, as ui_nav shows it (non-blocking here: no 900 ms wait).
+static void sToast(StrId s, uint16_t col) { state = REPAIR_DIAG; render(); toast(tr(s), col, false); }
 static const Screen SCREENS[] = {
   { "splash",         [] { state = LAUNCHER; drawSplash(); }, true },
   { "launcher",       [] { state = LAUNCHER; launcherIndex = 0; } },
@@ -140,6 +153,29 @@ static const Screen SCREENS[] = {
   // locked, silent model: the overview and the Repair diagnosis carry the caveat, not "should hold".
   { "hybrid_overview", [] { sHybrid(); sBattery(0); } },
   { "hybrid_repair",  [] { sHybrid(); state = REPAIR_DIAG; } },
+  // States that only one kind of pack reaches, so every string can be checked on a render (PR #48).
+  // Repair diagnosis, one per finding (diagFinding): hardware faults first, then a memorised fault.
+  { "repair_sense_wire", [] { sCells(3.71f, 3.70f, 0.02f, 3.72f, 3.71f); state = REPAIR_DIAG; } },
+  { "repair_weak_group", [] { sCells(3.71f, 3.70f, 1.85f, 3.72f, 3.71f); state = REPAIR_DIAG; } },
+  { "repair_imbalance",  [] { sCells(3.98f, 3.97f, 3.52f, 3.96f, 3.98f); state = REPAIR_DIAG; } },
+  { "repair_thermistor", [] { bat.tempCell = -40.0f; state = REPAIR_DIAG; } },
+  { "repair_memorised_od", [] { sLatched(3, 0, 87); state = REPAIR_DIAG; } },
+  { "repair_memorised_ol", [] { sLatched(0, 5, 87); state = REPAIR_DIAG; } },
+  { "repair_memorised_wear", [] { sLatched(0, 0, 38); state = REPAIR_DIAG; } },
+  { "repair_memorised_unclear", [] { sLatched(0, 0, 87); state = REPAIR_DIAG; } },
+  // Error register only (no charger lock): the finding points at Tools > Reset error.
+  { "repair_reset_error", [] { memset(bat.msg, 0, 32); bat.locked = true; state = REPAIR_DIAG; } },
+  { "unlock_working", [] { memset(bat.msg, 0, 32); bat.msg[21] = 0x7E; state = REPAIR_DIAG;
+                           drawUnlockWorking(); drawUnlockProgress(2, 4); }, true },
+  { "unlock_still_locked", [] { state = UNLOCK_RESULT; unlockCausesBefore = LF_N34; unlockCausesAfter = LF_N34; } },
+  { "reset_still_locked", [] { state = RESET_RESULT; resetLockedBefore = true; resetLockedAfter = true; resetReread = true; } },
+  { "reset_no_reread", [] { state = RESET_RESULT; resetLockedBefore = true; resetLockedAfter = true; resetReread = false; } },
+  { "reset_nothing",  [] { state = RESET_RESULT; resetLockedBefore = false; resetLockedAfter = false; resetReread = true; } },
+  { "pc_bridge_off",  [] { state = PC_BRIDGE; bridgeActive = false; } },
+  { "toast_fix_hw",   [] { sToast(S_TOAST_FIXHW, COL_RED); }, true },
+  { "toast_nothing",  [] { sToast(S_TOAST_NOTHING, COL_GREEN); }, true },
+  { "toast_use_reset", [] { sToast(S_TOAST_USE_RESET, COL_YELLOW); }, true },
+  { "toast_pack_changed", [] { sToast(S_TOAST_PACK_CHANGED, COL_YELLOW); }, true },
 #if BOARD_HAS_TOUCH
   { "calibrate_saved", sCalibrate, true },
 #endif

@@ -6,6 +6,16 @@ Versioning follows [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH
 The version is defined in `pocketobi.h` as `FW_VERSION` and shown
 on the boot splash and the About screen.
 
+## [Unreleased]
+
+### Changed
+- Japanese: a native review of the strings ("ブロック" for a cell group, full sentences on the Repair
+  lines, "充電回数から推定" under the Condition gauge) (k-suzuki959, #48).
+
+### Fixed
+- **Cell voltages:** the decimal points of the five values line up again. A value ending in "1" sat
+  further right, because the column was aligned on the ink of the last digit (k-suzuki959, #48).
+
 ## [2.9.1] - 2026-11-28
 
 ### Added
