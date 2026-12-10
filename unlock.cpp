@@ -63,7 +63,28 @@ void buildRepairedFrame(const uint8_t *in, uint8_t *out) {
   nybSet(out, 42, csCalc(out, 16, 31));   // CS1 (battery internal lock, rosvall)
   nybSet(out, 43, csCalc(out, 32, 40));   // CS2
 }
-// SECONDARY CHECKSUMS (documentation only - not needed by the current unlock).
+// The unlock rewrites the whole 32-byte frame it read, so the frame must be whole. A partly
+// answered read can trail off to 0xFF (as D7 answers did, #54); written back, those FF bytes
+// would replace the pack's thresholds, cycle count and byte 31. Byte 31 carries CS3/CS4 over
+// bytes 22-30 (see below), which every recorded real frame satisfies and an FF tail breaks; a
+// frame ending FF FF is refused too, even if its sums happen to match.
+bool frameIntact(const uint8_t *f) {
+  if (f[30] == 0xFF && f[31] == 0xFF) return false;
+  return nybGet(f, 62) == csCalc(f, 44, 47) && nybGet(f, 63) == csCalc(f, 48, 61);
+}
+UnlockGate unlockGate(uint8_t *causesOut) {
+  bool isF0513 = strcmp(bat.commandVersion, "F0513") == 0;
+  uint8_t causes = (bat.valid && !isF0513) ? lockCauses(bat.msg) : 0;
+  if (causesOut) *causesOut = causes;
+  int grp;
+  if (findHardwareFault(&grp, nullptr, 0) != HW_NONE) return UG_HW_FAULT;   // feasibility-first
+  if ((causes || bat.locked) && packReadOnly()) return UG_READ_ONLY;         // 14.4 V (#28)
+  if (causes == 0 && bat.valid && bat.locked) return UG_RESET_ONLY;          // only the error register
+  if (causes == 0) return UG_NOTHING;
+  if (!frameIntact(bat.msg)) return UG_FRAME;                                // never write a partial frame
+  return UG_OK;
+}
+// SECONDARY CHECKSUMS (checked by frameIntact() before a write; never recomputed by the unlock).
 // Beyond the three primary checksums above, the frame carries two more in byte 31
 // (corroborated by the drakosha/makita-battery-tools MIT project, whose decode of
 // the three primary checksums matches ours nybble-for-nybble):
@@ -123,6 +144,7 @@ void writeFrame(const uint8_t *frame) {
 // causes still present after the attempt (0 = fully unlocked). Assumes bat.msg
 // holds a fresh, standard-battery frame.
 uint8_t unlockRepair(UnlockProgress progress) {
+  if (!frameIntact(bat.msg)) return 0xFF;   // defence in depth: the UI gate refuses this first
   uint8_t repaired[32];
   buildRepairedFrame(bat.msg, repaired);
   if (progress) progress(1, 4);

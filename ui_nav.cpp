@@ -57,23 +57,29 @@ void activate(UiState s, int idx) {
       else state = COMM_ERROR;
       break;
     case REPAIR_DIAG: {                                // continue to confirm
-      bool isF0513 = strcmp(bat.commandVersion, "F0513") == 0;
-      uint8_t causes = (bat.valid && !isF0513) ? lockCauses(bat.msg) : 0;
-      int grp;
-      if (findHardwareFault(&grp, nullptr, 0) != HW_NONE)        // feasibility-first: fix HW before unlocking
-        toast(tr(S_TOAST_FIXHW), COL_RED);                       // stay on diagnose
-      else if ((causes || bat.locked) && packReadOnly()) toast(tr(S_W_NOT_SUPPORTED), COL_YELLOW);   // 14.4 V: read-only (#28), lock or stored error alike
-      else if (causes == 0 && bat.valid && bat.locked && !packReadOnly())   // only the error register (nybble 40) is set:
-        toast(tr(S_TOAST_USE_RESET), COL_YELLOW);                           // the unlock does not clear it, Reset error does
-      else if (causes == 0) toast(tr(S_TOAST_NOTHING), COL_MUTED);
-      else state = CONFIRM_UNLOCK;
+      switch (unlockGate(nullptr)) {                   // the same gate the confirm runs again (M3)
+        case UG_HW_FAULT:   toast(tr(S_TOAST_FIXHW), COL_RED); break;           // feasibility-first: stay on diagnose
+        case UG_READ_ONLY:  toast(tr(S_W_NOT_SUPPORTED), COL_YELLOW); break;    // 14.4 V: read-only (#28), lock or stored error alike
+        case UG_RESET_ONLY: toast(tr(S_TOAST_USE_RESET), COL_YELLOW); break;    // only the error register: Reset error clears it
+        case UG_NOTHING:    toast(tr(S_TOAST_NOTHING), COL_MUTED); break;
+        case UG_FRAME:      state = COMM_ERROR; break;                          // the frame came back partial: read again
+        case UG_OK:         state = CONFIRM_UNLOCK; break;
+      }
       break;
     }
     case CONFIRM_UNLOCK: {
-      if (!samePackBeforeWrite()) break;               // the causes below are judged on this fresh read
-      bool isF0513 = strcmp(bat.commandVersion, "F0513") == 0;
-      uint8_t causes = (bat.valid && !isF0513 && !packReadOnly()) ? lockCauses(bat.msg) : 0;
-      if (causes == 0) { state = BATTERY; break; }     // nothing to repair (or 14.4 V) -> no write
+      uint8_t diagMsg[32];                             // the frame the diagnosis showed
+      memcpy(diagMsg, bat.msg, sizeof(diagMsg));
+      if (!samePackBeforeWrite()) break;               // the gate below is judged on this fresh read
+      uint8_t causes = 0;
+      UnlockGate g = unlockGate(&causes);
+      if (g == UG_HW_FAULT) { toast(tr(S_TOAST_FIXHW), COL_RED); state = REPAIR_DIAG; break; }   // a fault the diagnosis missed
+      // Partial frame: never written. Byte 31 only covers bytes 22-30, so the fresh read must also
+      // equal the diagnosis frame byte for byte: a hole in bytes 0-21 on either read shows up here.
+      if (g == UG_FRAME || (g == UG_OK && memcmp(diagMsg, bat.msg, sizeof(diagMsg)) != 0)) {
+        state = COMM_ERROR; break;
+      }
+      if (g != UG_OK)       { state = BATTERY; break; }                         // nothing to repair (or 14.4 V) -> no write
       unlockCausesBefore = causes;
       drawUnlockWorking();                             // step 3/4: working (unlockRepair blocks for a few seconds)
       unlockCausesAfter = unlockRepair(drawUnlockProgress);   // write + commit + reset + re-read, step by step

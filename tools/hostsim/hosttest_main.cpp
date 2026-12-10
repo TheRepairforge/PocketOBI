@@ -14,6 +14,7 @@
 #include "../../unlock.h"
 #include "../../protocol.h"
 #include "../../bridge.h"
+#include "../../ui_nav.h"
 #include "fakepack.h"
 #include "shim_gpio.h"
 #include <cmath>
@@ -36,6 +37,8 @@ static Bytes msgFrame(uint16_t charges, bool chargerLock) {
   f[16] = 0x05;                                   // capacity, whole-Ah encoding
   f[26] = nibbleSwap((charges >> 8) & 0x0F); f[27] = nibbleSwap(charges & 0xFF);
   buildRepairedFrame(f, out);                     // checksums right, lock nybble clear
+  nybSet(out, 62, csCalc(out, 44, 47));           // byte 31: CS3 / CS4, as every recorded real frame has
+  nybSet(out, 63, csCalc(out, 48, 61));
   if (chargerLock) nybSet(out, 34, 3);
   return Bytes(out, out + 32);
 }
@@ -256,6 +259,119 @@ static void case88BridgeGapHeld() {
   CHECK(!shimPinDriven(ENABLE_PIN));
 }
 
+// ---- The unlock through the real UI path: Repair, Continue, Unlock (ui_nav activate) ----
+static bool frameWritten() {                     // a 33 0F 00 transaction = a frame written to the BMS
+  for (const std::string &k : fakepackLog()) if (k.rfind("33 0F 00", 0) == 0) return true;
+  return false;
+}
+static void runRepairFlow() {
+  state = LAUNCHER;
+  activate(LAUNCHER, 1);                          // Repair: read + diagnosis
+  if (state == REPAIR_DIAG) activate(REPAIR_DIAG, 0);       // Continue
+  if (state == CONFIRM_UNLOCK) activate(CONFIRM_UNLOCK, 0); // Unlock: same-pack re-read, then the write
+}
+// Three 0x33 frames recorded from real packs (two posted by testers on #12 and #28, one the
+// upstream emulator's capture). Every one carries valid CS3/CS4 in byte 31.
+static const uint8_t REAL_FRAMES[3][32] = {
+  { 0x30,0x26,0xA1,0x42,0x1F,0x58,0x00,0x00,0x94,0x94,0x32,0x61,0x23,0x42,0x01,0x1B,
+    0xC1,0xD0,0x8E,0x76,0x90,0xDE,0x00,0x23,0x02,0x02,0x0E,0x03,0x00,0xC2,0x02,0x55 },
+  { 0x51,0x46,0xAE,0xC5,0x1F,0x68,0x00,0x00,0xC1,0xC1,0x40,0x41,0xC0,0xC0,0x02,0x03,
+    0xF0,0xA0,0x8E,0xBE,0x70,0x80,0x00,0x63,0x71,0x02,0x0E,0x34,0x00,0x14,0x00,0x49 },
+  { 0xF1,0x36,0xB6,0xC3,0x18,0x58,0x00,0x00,0x94,0x94,0x40,0x21,0x01,0x80,0x02,0x0A,
+    0x43,0xD0,0x8E,0x1B,0xF0,0x66,0x00,0x03,0x02,0x02,0x00,0x00,0x00,0x10,0x02,0x73 },
+};
+static void caseM1PartialFrameNoWrite() {
+  begin("M1: a charger-locked frame whose bytes 21..31 came back FF is never written");
+  Bytes f = msgFrame(127, true);
+  for (int i = 21; i < 32; i++) f[i] = 0xFF;
+  fakepackSet(K_ROM, { rom() });
+  fakepackSet(K_MSG, { f });
+  fakepackSet(K_MODEL, { ascii("BL1850B", 16) });
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  fakepackSet(K_D7, { d7(c) });
+  runRepairFlow();
+  CHECK(!frameWritten());
+  CHECK(state != UNLOCK_RESULT);
+}
+static void caseM1PartialTailOnlyNoWrite() {
+  begin("M1: a frame whose last two bytes came back FF is never written");
+  Bytes f = msgFrame(127, true);
+  f[30] = 0xFF; f[31] = 0xFF;
+  fakepackSet(K_ROM, { rom() });
+  fakepackSet(K_MSG, { f });
+  fakepackSet(K_MODEL, { ascii("BL1850B", 16) });
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  fakepackSet(K_D7, { d7(c) });
+  runRepairFlow();
+  CHECK(!frameWritten());
+}
+static void caseM1PartialOnFreshRead() {
+  begin("M1: frame whole on the diagnosis, partial on the re-read before the write -> no write");
+  Bytes good = msgFrame(127, true), bad = good;
+  for (int i = 24; i < 32; i++) bad[i] = 0xFF;
+  fakepackSet(K_ROM, { rom() });
+  fakepackSet(K_MSG, { good, bad });
+  fakepackSet(K_MODEL, { ascii("BL1850B", 16) });
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  fakepackSet(K_D7, { d7(c) });
+  runRepairFlow();
+  CHECK(!frameWritten());
+  CHECK(state == COMM_ERROR);
+}
+static void caseM1HoleInHeadOnFreshRead() {
+  begin("M1: re-read before the write differs from the diagnosis (bytes 10..12 FF) -> no write");
+  Bytes good = msgFrame(127, true), bad = good;
+  for (int i = 10; i < 13; i++) bad[i] = 0xFF;   // outside byte 31's sums: only the comparison sees it
+  fakepackSet(K_ROM, { rom() });
+  fakepackSet(K_MSG, { good, bad });
+  fakepackSet(K_MODEL, { ascii("BL1850B", 16) });
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  fakepackSet(K_D7, { d7(c) });
+  runRepairFlow();
+  CHECK(!frameWritten());
+  CHECK(state == COMM_ERROR);
+}
+static void caseM1RealFramesStillUnlock() {
+  for (int n = 0; n < 3; n++) {
+    begin(n == 0 ? "M1: recorded real frame #12, charger lock set -> still unlocks (one write)"
+        : n == 1 ? "M1: recorded real frame #28, charger lock set -> still unlocks (one write)"
+                 : "M1: recorded real frame (emulator), charger lock set -> still unlocks (one write)");
+    Bytes f(REAL_FRAMES[n], REAL_FRAMES[n] + 32);
+    nybSet(f.data(), 34, 3);                      // the charger lock (inside CS2, outside byte 31's ranges)
+    nybSet(f.data(), 40, 0);                      // no stored failure code: the unlock is the only path
+    nybSet(f.data(), 41, csCalc(f.data(), 0, 15)); nybSet(f.data(), 42, csCalc(f.data(), 16, 31));
+    nybSet(f.data(), 43, csCalc(f.data(), 32, 40));   // a pure n34 lock, the case the unlock is for
+    fakepackSet(K_ROM, { rom() });
+    fakepackSet(K_MSG, { f, f, f });              // diagnosis, same-pack re-read, then...
+    fakepackSet(K_MODEL, { ascii("BL1850B", 16) });
+    const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+    fakepackSet(K_D7, { d7(c) });
+    runRepairFlow();
+    int writes = 0;
+    for (const std::string &k : fakepackLog()) if (k.rfind("33 0F 00", 0) == 0) writes++;
+    CHECK(writes == 1);
+    CHECK(state == UNLOCK_RESULT);
+  }
+}
+static void caseM3HwFaultOnFreshRead() {
+  begin("M3: thermistor pinned on the re-read right before the write -> no write, back to Repair");
+  standardPack("BL1850B", true);
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  fakepackSet(K_D7, { d7(c, 22, 23), d7(c, -30, 23) });   // diagnosis healthy, the fresh read pinned
+  runRepairFlow();
+  CHECK(!frameWritten());
+  CHECK(state == REPAIR_DIAG);
+}
+static void caseM3HealthyUnlocks() {
+  begin("M3: a locked healthy pack still unlocks through the UI (one write)");
+  standardPack("BL1850B", true);
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  fakepackSet(K_D7, { d7(c) });
+  runRepairFlow();
+  CHECK(frameWritten());
+  CHECK(state == UNLOCK_RESULT);
+}
+
 static void caseNoPack() {
   begin("no pack on the bus");
   CHECK(!readAllData());
@@ -268,6 +384,8 @@ int main() {
   case43Bl1440(); caseIdentified18vHighCell5();
   case86MissedAnswer(); case86RealZero(); case86HalfAnswer(); case86AllZero();
   case41ReleasedDuringScreen(); case41PowerCycleKept(); case41UnlockHeld(); case41BootReleased(); case88BridgeGapHeld();
+  caseM1PartialFrameNoWrite(); caseM1PartialTailOnlyNoWrite(); caseM1PartialOnFreshRead(); caseM1HoleInHeadOnFreshRead(); caseM1RealFramesStillUnlock();
+  caseM3HwFaultOnFreshRead(); caseM3HealthyUnlocks();
   caseNoPack();
   printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;

@@ -6,15 +6,27 @@ Versioning follows [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH
 The version is defined in `pocketobi.h` as `FW_VERSION` and shown
 on the boot splash and the About screen.
 
-## [Unreleased]
+## [2.9.2] - 2026-12-10
+
+### Fixed
+- **Unlock: a block that came back incomplete is not written.** The unlock writes back the whole 32-byte
+  block it read from the pack, with only the lock cleared. If the pack answered that read only in part
+  (bytes coming back as 0xFF, as a weak contact can cause), the unlock would have written those bytes
+  over the pack's own thresholds and cycle count. The block is now checked before the write: the pack's
+  own check sums at the end of the block must match, it must not end in 0xFF 0xFF, and the read taken
+  right before the write must be identical to the one the Repair screen showed. If any of this fails,
+  nothing is written and the comm error screen is shown: re-seat the pack and try again. Every block we
+  have from real packs passes.
+- **Unlock: the hardware check runs again right before the write.** Unlock re-reads the pack just before
+  writing (to make sure it is the same pack). That fresh read now goes through the same checks as the
+  Repair screen: a hardware fault found on it (a pinned thermistor, a weak group, a dead sense wire) stops
+  the unlock and goes back to Repair, where it was only checked on the first read before.
+- **Cell voltages:** the decimal points of the five values line up again. A value ending in "1" sat
+  further right, because the column was aligned on the ink of the last digit (k-suzuki959, #48).
 
 ### Changed
 - Japanese: a native review of the strings ("ブロック" for a cell group, full sentences on the Repair
   lines, "充電回数から推定" under the Condition gauge) (k-suzuki959, #48).
-
-### Fixed
-- **Cell voltages:** the decimal points of the five values line up again. A value ending in "1" sat
-  further right, because the column was aligned on the ink of the last digit (k-suzuki959, #48).
 
 ## [2.9.1] - 2026-11-28
 
