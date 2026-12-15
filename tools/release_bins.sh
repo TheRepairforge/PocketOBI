@@ -14,11 +14,12 @@
 # Output per env: PocketOBI-v<version>-<env>.bin (merged, flash at 0x0) and
 # PocketOBI-v<version>-<env>-parts.zip (separate images + OFFSETS.txt), then SHA256SUMS.txt.
 # ENVS below is the one list of release envs; every entry must exist in platformio.ini.
+# s3-st7796u[-asia] (contributed board, read on one unit) ship from 2.10.0 (D80 amended); no flasher button.
 # ---------------------------------------------------------------------------
 set -e
 REF=$1; OUT=$2; VER=$3
 [ -n "$OUT" ] || { echo "usage: $0 <git-ref> <out-dir> [<version>]"; exit 2; }
-ENVS="esp32-c3 cyd esp32-c3-asia cyd-asia cyd-ili9341 cyd-ili9341-asia es3c28p"   # -ja up to 2.3.1, -asia from 2.5.0, es3c28p from 2.6.0, cyd-ili9341-asia from 2.9.0
+ENVS="esp32-c3 cyd esp32-c3-asia cyd-asia cyd-ili9341 cyd-ili9341-asia es3c28p s3-st7796u s3-st7796u-asia"   # -ja up to 2.3.1, -asia from 2.5.0, es3c28p from 2.6.0, cyd-ili9341-asia from 2.9.0, s3-st7796u[-asia] from 2.10.0
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 if [ -d /c ]; then WT=/c/pob; else WT=$(mktemp -d)/pob; fi
 if [ -d /c/pio ]; then export PLATFORMIO_CORE_DIR=C:/pio; fi

@@ -89,6 +89,7 @@
 #include "strings_vi.h"   // STRTAB_VI, only when ENABLE_VI=1
 #include "strings_pl.h"   // STRTAB_PL, only when ENABLE_PL=1
 #include "strings_ru.h"   // STRTAB_RU, only when ENABLE_RU=1
+#include "strings_bg.h"   // STRTAB_BG, only when ENABLE_BG=1
 
 
 OneWire makita(ONEWIRE_PIN);
@@ -166,6 +167,9 @@ const char* tr(StrId id) {   // prototype in pocketobi.h
 #endif
 #if ENABLE_RU
   if (lang == LANG_RU) return STRTAB_RU[id] ? STRTAB_RU[id] : STRTAB[id][LANG_EN];
+#endif
+#if ENABLE_BG
+  if (lang == LANG_BG) return STRTAB_BG[id] ? STRTAB_BG[id] : STRTAB[id][LANG_EN];
 #endif
   return STRTAB[id][lang];
 }

@@ -213,7 +213,11 @@ void touchFeedback(int x, int y) {
 // ANYWHERE on the panel, not hit-tested on the button: calibration is opened precisely when the
 // mapping may be wrong, so a hit test could make OK unreachable. Existing strings only (title,
 // "Tap the target", "Tap: continue"); the three targets are shown as a picture, not in words.
-static void calibrateIntro() {
+// The way out does not depend on where a tap lands either (yukonx, #43): with no tap for
+// CAL_INTRO_MS the intro returns false and the calibration in NVS stays as it was. A bar under OK
+// empties over that time, so the exit is visible without a new string.
+static const unsigned long CAL_INTRO_MS = 5000;
+static bool calibrateIntro() {
   tft.fillScreen(COL_BG);
   drawHeader(tr(S_CALIBRATE), iconSettings);
   // A small screen with the three targets in their corners, numbered in tap order.
@@ -234,15 +238,24 @@ static void calibrateIntro() {
   gfxCenter(FONT_LEVEL3, SCREEN_W / 2, py + ph + SP_3 + 14, tr(S_CAL_TAP), COL_TEXT);
   const int bw = 120, by = SCREEN_H - FOOTER_H - SP_3 - BTN_H;
   drawButton((SCREEN_W - bw) / 2, by, bw, BTN_H, "OK", true);
+  const int barX = (SCREEN_W - bw) / 2, barY = by + BTN_H + 3, barH = 6;   // in the gap above the footer
+  drawProgress(barX, barY, bw, barH, 100, COL_ACCENT);
   drawFooterHint(tr(S_T_TAP_CONTINUE));
   while (touch.touched()) delay(10);          // release the tap that opened Calibrate first
   delay(60);
-  for (;;) {                                  // then wait for a firm tap, anywhere
+  const unsigned long t0 = millis();          // the countdown starts once the opening tap is released
+  int shown = 100;
+  for (;;) {                                  // then wait for a firm tap, anywhere, or the timeout
     if (touch.touched()) { TS_Point p = touch.getPoint(); if (p.z >= TOUCH_Z_MIN) break; }
+    const unsigned long el = millis() - t0;
+    if (el >= CAL_INTRO_MS) return false;     // no tap: back to Settings, calibration unchanged
+    const int pct = 100 - (int)(el * 100 / CAL_INTRO_MS);
+    if (pct != shown) { shown = pct; drawProgress(barX, barY, bw, barH, pct, COL_ACCENT); }
     delay(5);
   }
   while (touch.touched()) delay(10);          // and its release, so it is not target 1
   delay(150);
+  return true;
 }
 // On-device touch calibration: after the intro, tap three corner targets, recompute the four
 // corner raw values (edge-extrapolated from a 20px inset) and persist them to NVS. Called
@@ -252,7 +265,7 @@ void calibrateTouch() {
   const int tx[3] = { M, SCREEN_W - 1 - M, M };       // TL, TR, BL target centres
   const int ty[3] = { M, M, SCREEN_H - 1 - M };
   int rx[3], ry[3];
-  calibrateIntro();
+  if (!calibrateIntro()) return;              // timed out: nothing measured, nothing written
   for (int i = 0; i < 3; i++) {
     tft.fillScreen(COL_BG);
     tft.setTextSize(1); tft.setTextColor(COL_TEXT, COL_BG);

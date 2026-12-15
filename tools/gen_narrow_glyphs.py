@@ -334,7 +334,7 @@ def narrow_strings(tree):
         lits = LIT.findall(line)
         for col, s in zip(("EN", "FR", "DE", "ES"), lits):
             out.append(("%s %s" % (m.group(1), col), s))
-    for fn, tag in (("strings_vi.h", "VI"), ("strings_pl.h", "PL"), ("strings_ru.h", "RU")):
+    for fn, tag in (("strings_vi.h", "VI"), ("strings_pl.h", "PL"), ("strings_ru.h", "RU"), ("strings_bg.h", "BG")):
         p = os.path.join(tree, fn)
         if not os.path.exists(p):
             continue

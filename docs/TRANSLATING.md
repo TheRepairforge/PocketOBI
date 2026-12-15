@@ -11,6 +11,7 @@ your corrections are very welcome.
 | English, French, German, Spanish | `strings_i18n.h` (`STRTAB`) | UTF-8 with real accents (é, ü, ß, ñ ...), drawn by the narrow text path ([NARROW_GLYPHS.md](NARROW_GLYPHS.md)) |
 | Polish | `strings_pl.h` (`STRTAB_PL`) | Standard build (`ENABLE_PL`, defaults to `ENABLE_EU`). UTF-8 with the diacritics; a maintainers' draft (#39): a native review is wanted |
 | Russian | `strings_ru.h` (`STRTAB_RU`) | Standard build (`ENABLE_RU`, defaults to `ENABLE_EU`). UTF-8 Cyrillic, drawn by the narrow text path; a non-native draft (#37): a native review is wanted |
+| Bulgarian | `strings_bg.h` (`STRTAB_BG`) | Standard build (`ENABLE_BG`, defaults to `ENABLE_EU`). UTF-8 Cyrillic, same letters as Russian; a full table by KoloTest (#46), being checked on the rendered screens |
 | Japanese | `strings_ja.h` (`STRTAB_JA`) | Only in the Asia build (`ENABLE_CJK=1`, switch `ENABLE_JA`), drawn with 16x16 bitmap glyphs |
 | Korean | `strings_ko.h` (`STRTAB_KO`) | Only in the Asia build (`ENABLE_CJK=1`, switch `ENABLE_KO`), drawn with 16x16 bitmap glyphs |
 | Simplified Chinese | `strings_zh.h` (`STRTAB_ZH`) | Only in the Asia build (`ENABLE_CJK=1`, switch `ENABLE_ZH`), drawn with 16x16 bitmap glyphs (`--lang zh`) |

@@ -30,6 +30,9 @@ constexpr int LANG_AVAIL[] = {
 #if ENABLE_RU
   LANG_RU,
 #endif
+#if ENABLE_BG
+  LANG_BG,
+#endif
 #if ENABLE_JA
   LANG_JA,
 #endif
@@ -76,6 +79,7 @@ inline const char* langCode(int l) {
   if (l == LANG_VI) return "VI";
   if (l == LANG_PL) return "PL";
   if (l == LANG_RU) return "RU";
+  if (l == LANG_BG) return "BG";
   return LANG_CODE[l];
 }
 

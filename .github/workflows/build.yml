@@ -1,7 +1,8 @@
 name: Firmware build
 
 # Builds every firmware variant with both toolchains on each push of a release or feature
-# branch: PlatformIO for every [env:*] of that ref's platformio.ini, arduino-cli for the
+# branch and on every pull request (a fork's PR runs with a read-only token and no secrets;
+# this workflow uses none): PlatformIO for every [env:*] of that ref's platformio.ini, arduino-cli for the
 # Arduino IDE path users follow. On release branches (and by hand) a third job builds the
 # release images with tools/release_bins.sh and keeps them as the `release-bins` artifact.
 # A fourth job runs the host decode tests (tools/hostsim/hostsim.py --test).
@@ -12,6 +13,14 @@ on:
     branches:
       - "release/**"
       - "feature/**"
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "hardware/**"
+      - "video_scenes/**"
+      - ".github/ISSUE_TEMPLATE/**"
+  # Compile and host tests only: release-bins keys on refs/heads/release/, a PR runs on refs/pull/N/merge.
+  pull_request:
     paths-ignore:
       - "**.md"
       - "docs/**"

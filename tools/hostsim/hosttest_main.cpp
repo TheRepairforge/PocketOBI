@@ -92,6 +92,24 @@ static void caseChargerLocked() {
   CHECK(readAllData());
   CHECK(bat.chargerLocked && (lockCauses(bat.msg) & LF_N34));
   CHECK(computeVerdict() == V_REPAIRABLE);
+  CHECK(strcmp(verdictText(computeVerdict()), "UNLOCK") == 0);
+}
+static void caseErrorFlagOnly() {
+  // #50: after an unlock the charger lock is gone (LOCK/CS none) but the BMS error flag
+  // (nybble 40) is still set. Verdict REPAIRABLE, but its word is RESET ERROR, never UNLOCK.
+  begin("standard BL1860B, error flag only, no charger lock (#50)");
+  Bytes m = msgFrame(1, false);
+  nybSet(m.data(), 40, 1);
+  nybSet(m.data(), 43, csCalc(m.data(), 32, 40));   // CS2 covers nybble 40: keep it consistent
+  fakepackSet(K_ROM, { rom() });
+  fakepackSet(K_MSG, { m });
+  fakepackSet(K_MODEL, { ascii("BL1860B", 16) });
+  const float c[5] = { 3.990f, 3.989f, 3.990f, 3.991f, 3.990f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
+  CHECK(bat.locked && !bat.chargerLocked && lockCauses(bat.msg) == 0);
+  CHECK(computeVerdict() == V_REPAIRABLE);
+  CHECK(strcmp(verdictText(computeVerdict()), "RESET ERROR") == 0);
 }
 static void caseIntermittentFrame() {
   begin("old pack: static frame silent twice, then answers (retry)");
@@ -130,6 +148,36 @@ static void case43Bl1440() {
   CHECK(near(bat.packVoltage, 14.80f));
   CHECK(fakepackCount(K_CLEAR) == 0);                     // CLEARs only on an F0513 pack
   CHECK(computeVerdict() == V_HEALTHY);
+}
+static void case36SilentModelF0513Id() {
+  begin("#36 BL1830: frame answers, MODEL silent, F0513 id read spells BL1830 -> model shown");
+  standardPack(nullptr);
+  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });
+  const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
+  CHECK(strcmp(bat.model, "BL1830") == 0 && strcmp(bat.commandVersion, "") == 0);
+  CHECK(cellCount == 5 && !packReadOnly());
+  CHECK(fakepackCount(K_CLEAR) == 0);                     // no CC F0 00: it is also the unlock arm
+  CHECK(computeVerdict() == V_HEALTHY);
+}
+static void case36SilentModelF0513IdNoise() {
+  begin("#36: F0513 id read answers noise (not BL18xx BCD) -> still \"LXT ?\"");
+  standardPack(nullptr);
+  fakepackSet(K_F0513_ID, { Bytes{ 0xAB, 0x77 } });
+  const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
+  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 5);
+}
+static void case36SilentModelF0513IdBl14() {
+  begin("#36: F0513 id read spells BL1440 on a frame-answering pack -> not taken, LXT ? 5S as before");
+  standardPack(nullptr);
+  fakepackSet(K_F0513_ID, { Bytes{ 0x40, 0x14 } });
+  const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
+  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 5 && !packReadOnly());
 }
 static void caseIdentified18vHighCell5() {
   begin("identified BL1830B, D7 silent, fifth reading 7.4 V -> rejected read, not 4S (2.9.1)");
@@ -229,6 +277,20 @@ static void case41UnlockHeld() {
   CHECK(shimPinReleases(ENABLE_PIN) == 0);
   delay(250);
   CHECK(!shimPinDriven(ENABLE_PIN));
+}
+// The read before a write (Repair, then the same-pack check) must not spend the unlock's arm:
+// CC F0 00 is accepted once per insertion, so the whole flow sends it exactly once.
+static void case36UnlockArmOnce() {
+  begin("#36: locked BL1830, silent model: Repair read + re-read + unlock send CC F0 00 once");
+  standardPack(nullptr, true);
+  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });
+  const float c[5] = { 3.80f, 3.81f, 3.80f, 3.79f, 3.80f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
+  CHECK(readAllData());
+  CHECK(fakepackCount(K_CLEAR) == 0);
+  unlockRepair(progressRedraw);
+  CHECK(fakepackCount(K_CLEAR) == 1);
 }
 // At boot the splash holds the main loop for 1.5 s: ENABLE must not sit low through it.
 static void case41BootReleased() {
@@ -380,10 +442,11 @@ static void caseNoPack() {
 
 int main() {
   printf("PocketOBI host decode tests (fakepack)\n");
-  caseHealthy(); caseChargerLocked(); caseIntermittentFrame(); caseD7Dropout(); caseSenseWire();
-  case43Bl1440(); caseIdentified18vHighCell5();
+  caseHealthy(); caseChargerLocked(); caseErrorFlagOnly(); caseIntermittentFrame(); caseD7Dropout(); caseSenseWire();
+  case43Bl1440(); case36SilentModelF0513Id(); case36SilentModelF0513IdNoise(); case36SilentModelF0513IdBl14();
+  caseIdentified18vHighCell5();
   case86MissedAnswer(); case86RealZero(); case86HalfAnswer(); case86AllZero();
-  case41ReleasedDuringScreen(); case41PowerCycleKept(); case41UnlockHeld(); case41BootReleased(); case88BridgeGapHeld();
+  case41ReleasedDuringScreen(); case41PowerCycleKept(); case41UnlockHeld(); case36UnlockArmOnce(); case41BootReleased(); case88BridgeGapHeld();
   caseM1PartialFrameNoWrite(); caseM1PartialTailOnlyNoWrite(); caseM1PartialOnFreshRead(); caseM1HoleInHeadOnFreshRead(); caseM1RealFramesStillUnlock();
   caseM3HwFaultOnFreshRead(); caseM3HealthyUnlocks();
   caseNoPack();

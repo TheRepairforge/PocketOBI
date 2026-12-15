@@ -15,25 +15,24 @@
 // The language ids are PINNED (D58): they are saved in NVS, so a new language takes the
 // next free number and never shifts another one. Vietnamese (D50, D60) is a column in
 // strings_vi.h, also outside STRTAB. Polish (id 9) is strings_pl.h, Russian (id 10, #81)
-// strings_ru.h. Which ones the user can pick is the build's LANG_AVAIL[] (cjk_render.h).
+// strings_ru.h, Bulgarian (id 11, #46) strings_bg.h. Which ones the user can pick is the build's LANG_AVAIL[] (cjk_render.h).
 enum Lang { LANG_EN = 0, LANG_FR = 1, LANG_DE = 2, LANG_ES = 3, LANG_COUNT = 4,
-            LANG_JA = 4, LANG_KO = 5, LANG_VI = 6, LANG_ZH = 7, LANG_ZH_TW = 8, LANG_PL = 9, LANG_RU = 10 };
+            LANG_JA = 4, LANG_KO = 5, LANG_VI = 6, LANG_ZH = 7, LANG_ZH_TW = 8, LANG_PL = 9, LANG_RU = 10, LANG_BG = 11 };
 const char* const LANG_CODE[LANG_COUNT] = { "EN", "FR", "DE", "ES" };
 
 enum StrId {
   S_BATTERY, S_REPAIR, S_TOOLS, S_ABOUT,                       // launcher (order = tiles)
   S_PC_BRIDGE, S_LEDS_ON, S_LEDS_OFF, S_RESET_ERROR, S_DEBUG_RAW, S_SETTINGS, // tools (order)
   S_FLIP, S_BRIDGE_BOOT, S_LANGUAGE,                           // settings (order)
-  S_HEALTHY, S_UNLOCK, S_HARDWARE_FIX, S_SUSPECT_HW, S_NO_PACK, // verdict
+  S_HEALTHY, S_UNLOCK, S_HARDWARE_FIX, S_SUSPECT_HW, S_NO_PACK, S_RESET_ERR_V, // verdict
   S_HDR_HEALTH, S_HDR_IDENTITY,                                // headers
   // Battery Overview + Health + Identity labels
   S_PACK, S_TEMP, S_SPREAD, S_CHARGES,
-  S_CONDITION, S_OVERDISCHARGE, S_OVERLOAD, S_CELLS, S_LATCHED,
+  S_CONDITION, S_OVERDISCHARGE, S_OVERLOAD, S_CELLS,
   S_MODEL, S_SN, S_CAPACITY, S_TYPE, S_PRODUCED, S_ASSEMBLED,
   // Repair diag rows + values + prediction + hint
-  S_CHARGER_LOCK, S_LATCHED_FAULT, S_THERMISTOR, S_CELL_BALANCE,
-  S_NONE, S_YES, S_OKV, S_FAULTV, S_BADV,
-  S_WILL_HOLD, S_WONT_HOLD, S_NOT_LOCKED,
+  S_CHARGER_LOCK, S_LATCHED_FAULT, S_THERMISTOR,
+  S_NONE, S_YES, S_OKV, S_FAULTV,
   // Repair confirm / result
   S_REPAIRS_FALSE_ONLY,
   S_BEFORE, S_AFTER, S_RETRY_REINSERT,
@@ -46,7 +45,6 @@ enum StrId {
   S_NO_DIAGNOSIS,
   S_HW_SENSE, S_HW_WEAK, S_HW_IMB, S_HW_THERM,
   S_ACT_SENSE, S_ACT_WEAK, S_ACT_IMB, S_ACT_THERM,
-  S_FIX_HW_FIRST, S_UNLIKELY_HOLD, S_SHOULD_HOLD,
   S_NO_LOCK_NO_FAULT, S_BMS_MEMORISED, S_FALSE_LOCKOUT,
   S_PACK_HEALTHY, S_WHY_OD, S_WHY_OL, S_WHY_WEAR, S_WHY_UNCLEAR, S_WHY_THERM_CHECK, S_UNLOCK_SHOULD_HOLD,
   S_TOAST_FIXHW, S_TOAST_NOTHING, S_TOAST_USE_RESET, S_TOAST_PACK_CHANGED, S_WORKING, S_FRAME_STORE_PC,
@@ -101,6 +99,7 @@ const char* const STRTAB[S_COUNT][LANG_COUNT] = {
   /*S_HARDWARE_FIX*/{ "HARDWARE FIX",    "RÉPA MATÉRIEL",   "HARDWARE-REP.",     "REP. HARDWARE" },
   /*S_SUSPECT_HW*/  { "POSSIBLE HW FIX", "RÉPA MAT. POSS.", "EVTL. HARDWARE",    "POSIBLE REP." },
   /*S_NO_PACK*/     { "NO PACK",         "PAS DE PACK",     "KEIN AKKU",         "SIN BATERÍA" },
+  /*S_RESET_ERR_V*/ { "RESET ERROR",     "RESET ERREUR",    "FEHLER-RESET",      "RESET ERROR" },
   /*S_HDR_HEALTH*/  { "Health",          "Santé",           "Zustand",           "Salud" },
   /*S_HDR_IDENTITY*/{ "Identity",        "Identité",        "Identität",        "Identidad" },
   /*S_PACK*/        { "PACK",            "PACK",             "PACK",              "PACK" },
@@ -111,7 +110,6 @@ const char* const STRTAB[S_COUNT][LANG_COUNT] = {
   /*S_OVERDISCHARGE*/{ "Over-discharge", "Sur-décharge",     "Tiefentladung",     "Sobredescarga" },
   /*S_OVERLOAD*/    { "Over-load",       "Surcharge",        "Überlast",         "Sobrecarga" },
   /*S_CELLS*/       { "Cells",           "Cellules",         "Zellen",            "Celdas" },
-  /*S_LATCHED*/     { "Latched",         "Verrou dur",       "Verriegelt",        "Bloqueo fijo" },
   /*S_MODEL*/       { "Model",           "Modèle",           "Modell",            "Modelo" },
   /*S_SN*/          { "S/N",             "S/N",              "S/N",               "S/N" },
   /*S_CAPACITY*/    { "Capacity",        "Capacité",         "Kapazität",        "Capacidad" },
@@ -121,15 +119,10 @@ const char* const STRTAB[S_COUNT][LANG_COUNT] = {
   /*S_CHARGER_LOCK*/{ "Charger lock",    "Verrou chargeur",  "Ladesperre",        "Bloqueo carga" },
   /*S_LATCHED_FAULT*/{ "Latched fault",  "Défaut latché",    "Fehler fix",        "Fallo fijo" },
   /*S_THERMISTOR*/  { "Thermistor",      "Thermistance",     "Thermistor",        "Termistor" },
-  /*S_CELL_BALANCE*/{ "Cell balance",    "Équilibre cell",   "Zellbalance",       "Balance celda" },
   /*S_NONE*/        { "none",            "aucun",            "keine",             "ninguno" },
   /*S_YES*/         { "yes",             "oui",              "ja",                "sí" },
   /*S_OKV*/         { "ok",              "ok",               "ok",                "ok" },
   /*S_FAULTV*/      { "fault",           "défaut",           "Fehler",            "fallo" },
-  /*S_BADV*/        { "bad",             "mauvais",          "schlecht",          "malo" },
-  /*S_WILL_HOLD*/   { "WILL HOLD",       "VA TENIR",         "HÄLT",             "AGUANTA" },
-  /*S_WONT_HOLD*/   { "WON'T HOLD",      "NE TIENDRA PAS",   "HÄLT NICHT",       "NO AGUANTA" },
-  /*S_NOT_LOCKED*/  { "NOT LOCKED",      "NON VERROUILLÉ",   "NICHT GESPERRT",    "NO BLOQUEADO" },
   /*S_REPAIRS_FALSE_ONLY*/{ "Repairs a false lockout only.","Répare un faux verrou seulement.","Nur Fehlsperre reparieren.","Solo repara bloqueo falso." },
   /*S_BEFORE*/      { "Before",          "Avant",            "Vorher",            "Antes" },
   /*S_AFTER*/       { "After",           "Après",            "Nachher",           "Después" },
@@ -149,9 +142,6 @@ const char* const STRTAB[S_COUNT][LANG_COUNT] = {
   /*S_ACT_WEAK*/    { "Measure group %d with a DMM","Mesure le groupe %d au multimètre","Gruppe %d mit DMM messen","Mide grupo %d con multímetro" },
   /*S_ACT_IMB*/     { "Group %d low: slow-charge, recheck","Groupe %d bas: charge lente, recontrôle","Gruppe %d niedrig: langsam laden","Grupo %d bajo: carga lenta, revisa" },
   /*S_ACT_THERM*/   { "Re-read cold, then check NTC","Relire à froid, puis contrôler NTC","Kalt messen, dann NTC prüfen","Medir en frío, luego revisar NTC" },
-  /*S_FIX_HW_FIRST*/{ "FIX HARDWARE FIRST","RÉPARER LE MATÉRIEL","ERST HARDWARE FIXEN","REPARA HARDWARE" },
-  /*S_UNLIKELY_HOLD*/{ "UNLIKELY TO HOLD","PEU PROBABLE",      "HÄLT WOHL NICHT",  "POCO PROBABLE" },
-  /*S_SHOULD_HOLD*/ { "SHOULD HOLD",      "DEVRAIT TENIR",    "SOLLTE HALTEN",     "DEBERÍA AGUANTAR" },
   /*S_NO_LOCK_NO_FAULT*/{ "No lock, no fault","Pas de verrou, pas de faute","Keine Sperre, kein Fehler","Sin bloqueo ni fallo" },
   /*S_BMS_MEMORISED*/{ "BMS memorised a fault","Le BMS a mémorisé une faute","BMS hat Fehler gespeichert","El BMS memorizó un fallo" },
   /*S_FALSE_LOCKOUT*/{ "False lockout",   "Faux verrouillage","Falsche Sperre",    "Bloqueo falso" },

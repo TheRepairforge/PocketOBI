@@ -20,6 +20,14 @@ const BmsAddrMap LXT_ADDR = {
   /*faultMkB*/ 0x309,
 };
 const BmsAddrMap *bmsAddr = &LXT_ADDR;   // active family address map (LXT)
+// An F0513 id read (0x31) on a frame-answering pack, taken as a model only if it spells an
+// 18 V LXT number: 0x18 then two BCD digits (BL1830 = 0x18, 0x30). Anything else is noise from
+// a pack that does not implement the read. BL14xx is not accepted here: the model sets the
+// cell count and read-only state below, and a wrong 4S on a 5S pack would turn every read
+// into a rejected one; a 14.4 V pack on this path stays "LXT ?" as before (#36).
+static bool f0513ModelPlausible18(uint8_t b1, uint8_t b2) {
+  return b2 == 0x18 && (b1 >> 4) <= 9 && (b1 & 0x0F) <= 9;
+}
 // Read static info with automatic standard/F0513 detection, mirroring the
 // on_read_static_click() logic: try the standard model command -> if the
 // response is not ASCII, fall back to F0513.
@@ -45,9 +53,20 @@ bool readStaticInfo() {
       memcpy(bat.model, modelPayload, 7);
       bat.model[7] = 0;
     } else {
-      // MODEL command silent on this generation: mark the pack as an unidentified standard
-      // LXT pack. Everything below is real, decoded from the 0x33 frame.
-      strcpy(bat.model, "LXT ?");
+      // MODEL command silent on this generation. Some of these packs (a BL1830, #36) still
+      // give their model on the F0513 id read, as OBI's get_f0513_model() fallback does;
+      // accept it only as a BL18xx number in BCD, else mark the pack as an unidentified
+      // standard LXT pack. Everything below is real, decoded from the 0x33 frame.
+      // No CLEAR after it (OBI sends one): CLEAR_CMD is CC F0 00, the same bytes as the unlock's
+      // arm, which a BMS accepts once per insertion; this read runs again right before a write.
+      // Whether the BMS leaves the CC 99 state before the next transaction without it is not
+      // bench-checked: the next command starts with its own 1-Wire reset, and a wrong cell read
+      // after it is rejected as implausible (no verdict), but this pack never got CC 99 before #36.
+      uint8_t b1, b2;
+      if (readF0513Raw(0x31, &b1, &b2) && f0513ModelPlausible18(b1, b2))
+        snprintf(bat.model, sizeof(bat.model), "BL%X%02X", b2, b1);
+      else
+        strcpy(bat.model, "LXT ?");
     }
 
     memcpy(bat.romId, romId, 8);
@@ -123,7 +142,8 @@ bool readStaticInfo() {
 
   // 14.4 V LXT packs (BL14xx) are 4S on the same connector: the BMS answers like an 18 V pack
   // and reports cell 5 as exactly 0 (OBI issue #108 on the F0513 path, an independent BL1460B
-  // bench on the D7 path). The model string is the detection both command families share; a
+  // bench on the D7 path). The model string is the detection both command families share
+  // (a model recovered by the F0513 id read on a frame-answering pack is BL18xx only, #36); a
   // silent model ("LXT ?") stays 5S, so a 5S pack with a broken cell-5 sense line still reads
   // as one. 4S packs are read-only: no unlock or error reset is validated on them (#28).
   cellCount = (strncmp(bat.model, "BL14", 4) == 0) ? 4 : 5;
@@ -381,8 +401,11 @@ const char* verdictText(Verdict v) {
   // V_REPAIRABLE = false lock our unlock clears (software fix); V_FAULT = genuine hardware
   // issue the unlock won't hold (bench repair). Wording chosen to stay "everything is fixable".
   // A 14.4 V pack is read-only (#28): its lock is stated, never offered as an unlock.
+  // No charger lock, only the BMS error flag (bat.locked): the word names the action that
+  // applies, RESET ERROR, not UNLOCK (#50: an unlocked pack read "UNLOCK" and looked locked).
   switch (v) { case V_HEALTHY: return tr(S_HEALTHY);
-               case V_REPAIRABLE: return packReadOnly() ? tr(S_LOCKEDV) : tr(S_UNLOCK);
+               case V_REPAIRABLE: return packReadOnly() ? tr(S_LOCKEDV)
+                                       : (bat.chargerLocked ? tr(S_UNLOCK) : tr(S_RESET_ERR_V));
                case V_SUSPECT: return tr(S_SUSPECT_HW);
                case V_FAULT: return tr(S_HARDWARE_FIX); default: return tr(S_NO_PACK); }
 }

@@ -101,7 +101,7 @@ runs on the [ES3C28P](#alternative-board-es3c28p-esp32-s3) (ESP32-S3, capacitive
   pack back into service. See below.
 - **Error reset** with before → after feedback (full test-mode + power-cycle sequence).
 - Automatic detection of standard vs older **F0513** BMS generations.
-- **Multilingual UI** — English, French, German, Spanish, Polish, Russian; Japanese, Korean, Vietnamese,
+- **Multilingual UI** — English, French, German, Spanish, Polish, Russian, Bulgarian; Japanese, Korean, Vietnamese,
   Simplified and Traditional Chinese in the Asia build (see below).
 - **PC bridge mode** — acts as a USB↔OneWire adapter (drop-in ArduinoOBI), so a desktop
   app works through PocketOBI: the original *Open Battery Information* app, or our own
@@ -113,7 +113,7 @@ runs on the [ES3C28P](#alternative-board-es3c28p-esp32-s3) (ESP32-S3, capacitive
 
 The **Asia build** of the firmware shows the whole UI in Japanese, Korean, Vietnamese,
 Simplified or Traditional Chinese, with English kept to find your way (Settings → Language → EN / JA / KO / VI /
-ZH / TW; French, German, Spanish, Polish and Russian are in the standard build). The Japanese text was
+ZH / TW; French, German, Spanish, Polish, Russian and Bulgarian are in the standard build). The Japanese text was
 reviewed by a native speaker in 2.9.2 (k-suzuki959, [#48](https://github.com/TheRepairforge/PocketOBI/pull/48)).
 The Korean one is still a **first draft that no native speaker has reviewed**: expect stiff phrasing and
 some wrong repair vocabulary. I do not read it, so I cannot judge it myself. The Vietnamese one was written
@@ -258,12 +258,13 @@ The firmware also builds for an **ESP32-S3-DevKitC-1** with a generic 3.5" **ST7
 and its **GT911** capacitive touch (`pio run -e s3-st7796u`, Asia build `s3-st7796u-asia`). Touch only, the UI
 uses the whole 480x320 panel; Settings > Calibrate is there if taps land off target. Contributed and tested
 on one board by yukonx ([issue #43](https://github.com/TheRepairforge/PocketOBI/issues/43)); not tested by us
-yet, and not in the release downloads.
+yet. From 2.10.0 the Release has its images (`PocketOBI-v<version>-s3-st7796u.bin`, `-s3-st7796u-asia.bin`, flash
+at 0x0); the web flasher has no button for it.
 
 | Function | ESP32-S3 GPIO | Note |
 |---|---|---|
-| Battery pin 2, **DATA** | 45 | + 470 Ω pull-up to 3V3 |
-| Battery pin 6, **ENABLE** | 46 | + 470 Ω pull-up to 3V3 |
+| Battery pin 2, **DATA** | 2 | + 470 Ω pull-up to 3V3 |
+| Battery pin 6, **ENABLE** | 3 | + 470 Ω pull-up to 3V3 |
 | Battery **B-** | GND | ground |
 | Battery pin 1, **B+ (18 V)** | — | **NEVER CONNECT** |
 | TFT CS / DC / RST | 10 / 9 / 14 | |
@@ -273,9 +274,11 @@ yet, and not in the release downloads.
 
 - **The module ships in 8-bit parallel mode.** For SPI, populate R7 and R10 (0 Ω) and remove R11 and R12
   (check against your module: the silkscreen differs between sellers), and feed its VCC from **5 V**.
-- **GPIO45 and GPIO46 are strapping pins**, and the pull-ups hold them high at reset. That works on the
-  contributor's board; if yours does not boot or will not enter download mode with the pack lead fitted,
-  move DATA and ENABLE to two free GPIOs (`ONEWIRE_PIN` / `ENABLE_PIN` in `board_config.h`).
+- **DATA and ENABLE are on GPIO2 and GPIO3.** Up to 2.9.x they were on GPIO45 and GPIO46, strapping pins
+  that the pull-ups held high at reset (GPIO45 high can select a 1.8 V flash supply). GPIO2 and GPIO3 are
+  also the module's DB1 and DB4 parallel data lines, unused in SPI mode: leave the module's DB pins
+  unconnected. GPIO3 only matters at reset on a chip whose JTAG-select eFuse has been burnt, which a stock
+  DevKitC-1 does not have.
 
 ## Build & flash
 

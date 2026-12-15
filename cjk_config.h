@@ -12,8 +12,10 @@
 //   ENABLE_PL   defaults to ENABLE_EU = the strings_pl.h column (D77), offered after ES.
 //   ENABLE_RU   defaults to ENABLE_EU = the strings_ru.h column and the Cyrillic letters of the narrow
 //                 text path (NARROW_CYRILLIC, about 19 KB), offered after PL (#81, D78).
-// Builds: standard = CJK 0 / EU 1 / VI 0 / PL 1 / RU 1 (EN FR DE ES PL RU); "Asia" = CJK 1 / EU 0 /
-// VI 1 / PL 0 / RU 0 (EN JA KO ZH TW VI); demo = every language, for review. EN is in every build.
+//   ENABLE_BG   defaults to ENABLE_EU = the strings_bg.h column (#46), offered after RU; it uses the
+//                 same Cyrillic letters (NARROW_CYRILLIC follows RU or BG).
+// Builds: standard = CJK 0 / EU 1 / VI 0 / PL 1 / RU 1 / BG 1 (EN FR DE ES PL RU BG); "Asia" = CJK 1 /
+// EU 0 / VI 1 / PL 0 / RU 0 / BG 0 (EN JA KO ZH TW VI); demo = every language, for review. EN is in every build.
 //
 // This lives in a real header, included before strings_i18n.h, for the same reason as
 // board_config.h: PlatformIO's .ino->.cpp conversion relocates #define directives, a
@@ -60,11 +62,15 @@
 #ifndef ENABLE_RU
 #  define ENABLE_RU ENABLE_EU
 #endif
-#ifndef NARROW_CYRILLIC
-#  define NARROW_CYRILLIC ENABLE_RU
+// Bulgarian (#46): offered after RU with the same Cyrillic letters, so it defaults to ENABLE_EU too.
+#ifndef ENABLE_BG
+#  define ENABLE_BG ENABLE_EU
 #endif
-#if ENABLE_RU && !NARROW_CYRILLIC
-#  error "ENABLE_RU needs NARROW_CYRILLIC=1 (the Cyrillic letters)"
+#ifndef NARROW_CYRILLIC
+#  define NARROW_CYRILLIC (ENABLE_RU || ENABLE_BG)
+#endif
+#if (ENABLE_RU || ENABLE_BG) && !NARROW_CYRILLIC
+#  error "ENABLE_RU / ENABLE_BG need NARROW_CYRILLIC=1 (the Cyrillic letters)"
 #endif
 
 // Per-language CJK flags (#35): each one compiles that language's strings and glyphs and

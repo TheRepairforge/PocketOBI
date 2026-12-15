@@ -168,12 +168,13 @@
 // Touch only: no encoder, no back button (like the ES3C28P). The UI fills the whole 480x320 landscape
 // panel (SCREEN_W/SCREEN_H below). Wiring and the module's resistor mod: README, "Alternative board:
 // ESP32-S3-DevKitC-1 + ST7796U + GT911". Contributed and bench-tested by yukonx (issue #43), one board.
-// --- Battery bus. GPIO45/46 are S3 STRAPPING pins and the pull-ups hold them HIGH at reset:
-//     GPIO45 high selects a 1.8 V flash supply unless the chip's VDD_SPI eFuse forces it, and GPIO46
-//     high with GPIO0 low (BOOT button) is not a valid download strap. They work on the contributor's
-//     board; on another DevKitC-1, any free non-strapping pair can replace them here. ---
-#define ONEWIRE_PIN 45   // DATA, + 470 ohm pull-up to 3V3
-#define ENABLE_PIN  46   // ENABLE, + 470 ohm pull-up to 3V3
+// --- Battery bus on GPIO2/GPIO3 (yukonx, #43). Up to 2.9.x it was on GPIO45/46: S3 strapping pins that
+//     the pull-ups held HIGH at reset, and GPIO45 high selects a 1.8 V flash supply unless the VDD_SPI
+//     eFuse forces it. GPIO3 is a strapping pin too, but only for the JTAG source, read only when the
+//     JTAG-select eFuse is burnt (not on a stock DevKitC-1), as on the ES3C28P. GPIO2/GPIO3 are also
+//     the module's DB1/DB4 parallel lines, unused in SPI mode: those module pins stay unconnected. ---
+#define ONEWIRE_PIN 2    // DATA, + 470 ohm pull-up to 3V3
+#define ENABLE_PIN  3    // ENABLE, + 470 ohm pull-up to 3V3
 // --- Input: capacitive touch (GT911 on I2C, address 0x5D or 0x14 is probed) ---
 #define TOUCH_SDA  42
 #define TOUCH_SCL  41

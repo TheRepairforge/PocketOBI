@@ -6,6 +6,34 @@ Versioning follows [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH
 The version is defined in `pocketobi.h` as `FW_VERSION` and shown
 on the boot splash and the About screen.
 
+## [2.10.0] - 2026-12-15
+
+### Added
+- **Bulgarian**, a full translation by @KoloTest (#46), in the standard build.
+- **Touch boards, Settings > Calibrate:** the intro screen goes back to Settings by itself after 5 s with no
+  tap, keeping the current calibration; a bar under OK shows the time left. A tap anywhere still starts the
+  calibration, so the way out does not depend on where a badly calibrated tap lands (yukonx, #43).
+
+### Changed
+- **ESP32-S3-DevKitC-1 + ST7796U board (`s3-st7796u`):** DATA moves to GPIO2 and ENABLE to GPIO3. They were
+  on GPIO45/46, strapping pins that the pull-ups held high at reset (GPIO45 high can select a 1.8 V flash
+  supply). Rewire both lines when updating (yukonx, #43).
+- **A pack with only the BMS error flag set now reads RESET ERROR, not UNLOCK** (#50). The verdict word
+  names what the pack needs: UNLOCK when the charger lock is set, RESET ERROR when the lock is already gone
+  and only the error flag is left (cleared with Tools > Reset error). Before, a pack that had just been
+  unlocked could still read UNLOCK and look locked. The verdict colour and what each tool does are unchanged.
+  The new word in Polish, Russian, Bulgarian and Vietnamese is ours, to be checked.
+- Japanese: the thermistor action on the Repair screen is two characters shorter; it ran past the right
+  edge of its card (#48).
+
+### Removed
+- Nine strings no screen showed any more, in every language (k-suzuki959, #48). Nothing on the screen changes.
+
+### Fixed
+- **Packs that do not answer the model read** (a BL1830 on #36): the model is now read a second way, the one
+  the older F0513 packs use, and shown when it gives a BL18xx number; otherwise the pack still shows "LXT ?".
+  Not tested on a real pack yet.
+
 ## [2.9.2] - 2026-12-10
 
 ### Fixed
