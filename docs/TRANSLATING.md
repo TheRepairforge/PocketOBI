@@ -1,9 +1,10 @@
 # Translating PocketOBI
 
 PocketOBI's screens exist in English, French, German, Spanish, Polish, Japanese, Korean, Vietnamese,
-Simplified and Traditional Chinese, and Russian. English and French are written by the maintainer, Vietnamese and both Chinese by native users; **German,
-Spanish, Polish, Japanese and Korean are first drafts that no native speaker has checked yet, and
-Russian is a non-native draft.** If you speak one of them, your corrections are very welcome.
+Simplified and Traditional Chinese, and Russian. English and French are written by the maintainer, Vietnamese and both Chinese by native users,
+and Japanese was reviewed by a native speaker in 2.9.2 (k-suzuki959, #48); **German, Spanish, Polish and Korean are
+first drafts that no native speaker has checked yet, and Russian is a non-native draft.** If you speak one of them,
+your corrections are very welcome.
 
 | Language | File | Notes |
 |---|---|---|
@@ -58,8 +59,9 @@ string close to the longest version shown today, and under 63 bytes.
 
 ## Japanese and Korean: help wanted
 
-The Japanese and Korean texts are **best-effort drafts written without a native speaker**.
-They are published that way on purpose, so they can be corrected by the people who use them.
+The Korean text is a **best-effort draft written without a native speaker**; the Japanese one started
+that way and had a native review in 2.9.2 (k-suzuki959, #48), so a second pair of eyes is still welcome.
+They were published as drafts on purpose, so they can be corrected by the people who use them.
 If you read one of them, and especially if you repair or use power-tool batteries, a review is
 the most useful contribution you can make. What follows says `strings_ja.h`; for Korean read
 `strings_ko.h`, it works the same way.
