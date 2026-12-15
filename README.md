@@ -113,14 +113,15 @@ runs on the [ES3C28P](#alternative-board-es3c28p-esp32-s3) (ESP32-S3, capacitive
 
 The **Asia build** of the firmware shows the whole UI in Japanese, Korean, Vietnamese,
 Simplified or Traditional Chinese, with English kept to find your way (Settings → Language → EN / JA / KO / VI /
-ZH / TW; French, German, Spanish, Polish and Russian are in the standard build). The Japanese and Korean texts are
-**first drafts that no native speaker has reviewed**: expect stiff phrasing and some wrong repair
-vocabulary. I read neither language, so I cannot judge them myself. The Vietnamese one was written
+ZH / TW; French, German, Spanish, Polish and Russian are in the standard build). The Japanese text was
+reviewed by a native speaker in 2.9.2 (k-suzuki959, [#48](https://github.com/TheRepairforge/PocketOBI/pull/48)).
+The Korean one is still a **first draft that no native speaker has reviewed**: expect stiff phrasing and
+some wrong repair vocabulary. I do not read it, so I cannot judge it myself. The Vietnamese one was written
 by a Vietnamese user, without accents (the device fonts have none), and the Chinese one by a
 Chinese user ([issue #29](https://github.com/TheRepairforge/PocketOBI/issues/29)).
 
-**If you read Japanese or Korean and work on power tools or batteries, I would love your
-help.** Each language is one file, [`strings_ja.h`](strings_ja.h) and [`strings_ko.h`](strings_ko.h):
+**If you read Korean (or Japanese, for a second pair of eyes) and work on power tools or batteries, I would
+love your help.** Each language is one file, [`strings_ja.h`](strings_ja.h) and [`strings_ko.h`](strings_ko.h):
 one line per message, with the English next to it. Open a pull request, or an
 [issue](../../issues/new?template=translation.yml) with corrections, no Git needed. You can see
 your text on every screen without a board with [`tools/hostsim`](tools/hostsim/README.md).
