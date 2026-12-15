@@ -149,35 +149,25 @@ static void case43Bl1440() {
   CHECK(fakepackCount(K_CLEAR) == 0);                     // CLEARs only on an F0513 pack
   CHECK(computeVerdict() == V_HEALTHY);
 }
-static void case36SilentModelF0513Id() {
-  begin("#36 BL1830: frame answers, MODEL silent, F0513 id read spells BL1830 -> model shown");
+static void case54F0513ReadRegression() {
+  // #54: on 2.10.0 a frame-answering silent-model pack (the older F0513 generation, e.g. yukonx's
+  // BL1440) issued an F0513 id read (0x31) to recover its model (#36). On a real pack that extra
+  // transaction left the BMS in a state that broke the following cell read, so the pack stopped
+  // reading on 2.10.0. The fix drops that read: a silent-model pack stays "LXT ?" (as in 2.9.2)
+  // and no 0x31 is sent before the live read. The hostsim fakepack answers every command and does
+  // not model the real pack's post-command state, so this pins the fix's MECHANISM (no extra 0x31
+  // transaction), not the electrical failure itself -- that is the bench check on #54. This case
+  // fails on 2.10.0 (model "BL1830", one 0x31 issued) and passes with the fix.
+  begin("#54 F0513 read regression: frame-answering silent model -> LXT ?, no 0x31 before the read");
   standardPack(nullptr);
-  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });
+  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });      // would spell BL1830 if the read were issued
   const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "BL1830") == 0 && strcmp(bat.commandVersion, "") == 0);
+  CHECK(strcmp(bat.model, "LXT ?") == 0 && strcmp(bat.commandVersion, "") == 0);
   CHECK(cellCount == 5 && !packReadOnly());
-  CHECK(fakepackCount(K_CLEAR) == 0);                     // no CC F0 00: it is also the unlock arm
+  CHECK(fakepackCount(K_F0513_ID) == 0);                 // the #36 0x31 model read is no longer issued
   CHECK(computeVerdict() == V_HEALTHY);
-}
-static void case36SilentModelF0513IdNoise() {
-  begin("#36: F0513 id read answers noise (not BL18xx BCD) -> still \"LXT ?\"");
-  standardPack(nullptr);
-  fakepackSet(K_F0513_ID, { Bytes{ 0xAB, 0x77 } });
-  const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
-  fakepackSet(K_D7, { d7(c) });
-  CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 5);
-}
-static void case36SilentModelF0513IdBl14() {
-  begin("#36: F0513 id read spells BL1440 on a frame-answering pack -> not taken, LXT ? 5S as before");
-  standardPack(nullptr);
-  fakepackSet(K_F0513_ID, { Bytes{ 0x40, 0x14 } });
-  const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
-  fakepackSet(K_D7, { d7(c) });
-  CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 5 && !packReadOnly());
 }
 static void caseIdentified18vHighCell5() {
   begin("identified BL1830B, D7 silent, fifth reading 7.4 V -> rejected read, not 4S (2.9.1)");
@@ -443,7 +433,7 @@ static void caseNoPack() {
 int main() {
   printf("PocketOBI host decode tests (fakepack)\n");
   caseHealthy(); caseChargerLocked(); caseErrorFlagOnly(); caseIntermittentFrame(); caseD7Dropout(); caseSenseWire();
-  case43Bl1440(); case36SilentModelF0513Id(); case36SilentModelF0513IdNoise(); case36SilentModelF0513IdBl14();
+  case43Bl1440(); case54F0513ReadRegression();
   caseIdentified18vHighCell5();
   case86MissedAnswer(); case86RealZero(); case86HalfAnswer(); case86AllZero();
   case41ReleasedDuringScreen(); case41PowerCycleKept(); case41UnlockHeld(); case36UnlockArmOnce(); case41BootReleased(); case88BridgeGapHeld();

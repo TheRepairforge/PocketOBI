@@ -6,6 +6,15 @@ Versioning follows [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH
 The version is defined in `pocketobi.h` as `FW_VERSION` and shown
 on the boot splash and the About screen.
 
+## [2.10.1] - 2026-12-15
+
+### Fixed
+- **Older F0513-generation packs read again** (#54). 2.10.0 added a model-read step (#36) that, on a pack which
+  answers the main frame but returns no text model, issued an extra read to recover the model. On real
+  F0513-generation packs that extra read stopped the pack from being read at all (reported on a BL1440 and a
+  BL1820B; newer packs were unaffected). That step is removed: these packs read as before 2.10.0, shown as
+  "LXT ?" without their exact model. Recovering the model safely is tracked again under #36.
+
 ## [2.10.0] - 2026-12-15
 
 ### Added
