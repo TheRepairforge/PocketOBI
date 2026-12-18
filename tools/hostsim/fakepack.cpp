@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <cstring>
 #include "../../OneWire2.h"
+#include "shim/shim_gpio.h"
+unsigned long micros();                                    // shim clock (shim_core.cpp)
 
 static std::map<std::string, std::vector<Bytes>> g_script;
 static std::map<std::string, size_t> g_next;              // next answer index per key
@@ -17,6 +19,12 @@ static std::string g_readKey;                              // key the current an
 static Bytes g_answer;
 static size_t g_pos = 0;
 static bool g_open = false;
+static bool g_latchModel = false;                          // fakepackLatchAfterId() on
+static bool g_latched = false;                             // id read done, not released since
+static uint8_t g_enablePin = 0;
+static bool g_lowReleases = true;
+static int g_longLowsAtLatch = 0;
+static unsigned long g_lastTxnUs = 0;                      // last bus byte (the idle clock)
 
 static std::string keyOf(const Bytes &w) {
   std::string k;
@@ -25,11 +33,24 @@ static std::string keyOf(const Bytes &w) {
   return k;
 }
 static void closeTxn() {
-  if (g_open && !g_writes.empty()) g_log.push_back(keyOf(g_writes));
+  if (g_open && !g_writes.empty()) {
+    std::string k = keyOf(g_writes);
+    g_log.push_back(k);
+  }
   g_writes.clear(); g_readKey.clear(); g_answer.clear(); g_pos = 0; g_open = false;
 }
+// The #36 state ends on a long ENABLE low or a 2 s idle bus (fakepack.h).
+static void releaseLatch() {
+  if (g_latched && ((g_lowReleases && shimPinLongLows(g_enablePin) > g_longLowsAtLatch) || micros() - g_lastTxnUs >= 2000000UL))
+    g_latched = false;
+}
 
-void fakepackClear() { closeTxn(); g_script.clear(); g_next.clear(); g_log.clear(); }
+void fakepackClear() {
+  closeTxn(); g_script.clear(); g_next.clear(); g_log.clear(); g_latchModel = false; g_latched = false;
+}
+void fakepackLatchAfterId(bool on, uint8_t enablePin, bool lowReleases) {
+  g_latchModel = on; g_latched = false; g_enablePin = enablePin; g_lowReleases = lowReleases;
+}
 void fakepackSet(const char *key, std::vector<Bytes> answers) { g_script[key] = answers; g_next[key] = 0; }
 int fakepackCount(const char *key) {
   closeTxn();
@@ -45,13 +66,18 @@ Bytes silent(size_t len) { return Bytes(len, 0xFF); }
 
 // ---- OneWire, as the firmware sees it ----
 void OneWire::begin(uint8_t) {}
-uint8_t OneWire::reset(void) { closeTxn(); g_open = true; return 0; }   // no presence pulse, like the BMS
+uint8_t OneWire::reset(void) { releaseLatch(); closeTxn(); g_open = true; return 0; }   // no presence pulse, like the BMS
 void OneWire::select(const uint8_t*) {}
 void OneWire::skip(void) {}
-void OneWire::write(uint8_t b, uint8_t) { g_writes.push_back(b); }
+void OneWire::write(uint8_t b, uint8_t) { g_writes.push_back(b); g_lastTxnUs = micros(); }
 void OneWire::write_bytes(const uint8_t *b, uint16_t n, bool) { for (uint16_t i = 0; i < n; i++) write(b[i], 0); }
 uint8_t OneWire::read(void) {
+  g_lastTxnUs = micros();                // bus activity (the idle clock of the #36 state)
   std::string k = keyOf(g_writes);
+  if (g_latched && k != "31") return 0xFF;   // the #36/#54 state: silent until released
+  if (k != g_readKey && g_latchModel && k == "31") {      // the id read is answered, then the state starts
+    g_latched = true; g_longLowsAtLatch = shimPinLongLows(g_enablePin);
+  }
   if (k != g_readKey) {                 // first read after a write: look the key up
     g_readKey = k; g_pos = 0; g_answer.clear();
     auto it = g_script.find(k);

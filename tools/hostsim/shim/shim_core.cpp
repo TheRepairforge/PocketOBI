@@ -53,7 +53,7 @@ void delay(unsigned long ms) { advance(ms * 1000UL); }
 void delayMicroseconds(unsigned int us) { advance(us); }
 
 // GPIO: mode and level recorded against the clock (shim_gpio.h).
-struct ShimPin { bool out; uint8_t level; unsigned long lowSince; uint32_t maxLow; int releases; };
+struct ShimPin { bool out; uint8_t level; unsigned long lowSince; uint32_t maxLow; int releases; int longLows; };
 static ShimPin g_pins[64];
 static bool pinLow(const ShimPin &p) { return p.out && p.level == LOW; }
 static void pinChange(uint8_t pin, bool out, uint8_t level) {
@@ -64,6 +64,7 @@ static void pinChange(uint8_t pin, bool out, uint8_t level) {
   p.out = out; p.level = level;
   bool now = pinLow(p);
   if (was && !now && g_us - p.lowSince > p.maxLow) p.maxLow = g_us - p.lowSince;
+  if (was && !now && g_us - p.lowSince >= SHIM_LONG_LOW_US) p.longLows++;
   if (!was && now) p.lowSince = g_us;
 }
 void pinMode(uint8_t pin, uint8_t mode) { if (pin < 64) pinChange(pin, mode == OUTPUT, g_pins[pin].level); }
@@ -72,6 +73,7 @@ void shimPinReset() {
   for (auto &p : g_pins) { p.maxLow = 0; p.lowSince = g_us; p.releases = 0; }
 }
 bool shimPinDriven(uint8_t pin) { return pin < 64 && g_pins[pin].out; }
+int shimPinLongLows(uint8_t pin) { return pin < 64 ? g_pins[pin].longLows : 0; }
 int shimPinReleases(uint8_t pin) { return pin < 64 ? g_pins[pin].releases : 0; }
 uint32_t shimPinMaxLowUs(uint8_t pin) {
   if (pin >= 64) return 0;

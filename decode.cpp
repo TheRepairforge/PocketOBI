@@ -20,6 +20,19 @@ const BmsAddrMap LXT_ADDR = {
   /*faultMkB*/ 0x309,
 };
 const BmsAddrMap *bmsAddr = &LXT_ADDR;   // active family address map (LXT)
+// An F0513 id read (0x31) on a frame-answering pack, taken as a model only if it spells an
+// 18 V LXT number: 0x18 then two BCD digits (BL1830 = 0x18, 0x30). Anything else is noise from
+// a pack that does not implement the read. BL14xx is not accepted here: the model sets the
+// cell count and read-only state below, and a wrong 4S on a 5S pack would turn every read into
+// a rejected one; a 14.4 V pack on this path stays "LXT ?" and is found 4S by its cells (#43).
+static bool f0513ModelPlausible18(uint8_t b1, uint8_t b2) {
+  return b2 == 0x18 && (b1 >> 4) <= 9 && (b1 & 0x0F) <= 9;
+}
+// The id read's fail-safe (#36/#54): set when readStaticInfo issued it, and the ROM id of the last
+// pack that did not read after it, which is never asked again until a reboot.
+static bool idReadIssued = false;
+static bool idReadSkipSet = false;
+static uint8_t idReadSkipRom[8];
 // Read static info with automatic standard/F0513 detection, mirroring the
 // on_read_static_click() logic: try the standard model command -> if the
 // response is not ASCII, fall back to F0513.
@@ -45,15 +58,27 @@ bool readStaticInfo() {
       memcpy(bat.model, modelPayload, 7);
       bat.model[7] = 0;
     } else {
-      // MODEL command silent on this generation: mark the pack as an unidentified standard
-      // LXT pack. Everything below is real, decoded from the 0x33 frame.
-      // We do NOT issue the F0513 id read (0x31) here to recover the model (#36): on a real
-      // F0513-generation pack that read left the BMS in a state that broke the following cell
-      // read, so the pack stopped reading entirely on 2.10.0 (#54: yukonx BL1440 read on 2.9.2
-      // not 2.10.0; bibi BL1820B). The model is only a label; the read matters more, so a
-      // frame-answering silent-model pack stays "LXT ?" as in 2.9.2. Recovering the model safely
-      // (a CLEAR that does not consume the unlock arm) is a bench task, reopened as #36.
+      // MODEL command silent on this generation. These packs (a BL1830, #36) give their model on
+      // the F0513 id read (0x31). After that read the BMS answers nothing at all, through seconds
+      // of traffic, which is why 2.10.0 (id read, then the cell read) stopped reading them (#54).
+      // Bench 2026-12-18 (a hybrid BL1830, 6 runs): holding ENABLE low for 100 ms
+      // (busPowerCycle) brings every read back on the first try, without a CLEAR (CC F0 00 is the
+      // unlock's arm, accepted once per insertion). So: id read, then busPowerCycle, then the reads.
+      // Only on a pack whose frame shows neither a charger lock nor the error flag: such a pack
+      // may go on to an unlock or a Reset error in this insertion, and a write after an id read +
+      // ENABLE low is not bench-checked; it stays "LXT ?". Only one pack was benched, so a pack
+      // that still fails to read after the id read is read again without it (readAllData) and is
+      // not asked again (idReadSkipRom). The id is taken only as an 18 V number in BCD.
       strcpy(bat.model, "LXT ?");
+      if (lockCauses(payload) == 0 && (payload[20] & 0x0F) == 0 &&
+          !(idReadSkipSet && memcmp(romId, idReadSkipRom, 8) == 0)) {
+        uint8_t b1, b2;
+        bool gotId = readF0513Raw(0x31, &b1, &b2);
+        idReadIssued = true;
+        busPowerCycle();                   // end the id-read state before any other read
+        if (gotId && f0513ModelPlausible18(b1, b2))
+          snprintf(bat.model, sizeof(bat.model), "BL%X%02X", b2, b1);
+      }
     }
 
     memcpy(bat.romId, romId, 8);
@@ -249,12 +274,26 @@ bool readLiveData() {
 // Read the static 0x33 message before the live data. Some packs stop answering the live
 // read after a 0x33 read; here that does not happen because sendCommand() power-cycles
 // ENABLE around every command, resetting that state, so static-first is safe.
+static bool liveReadPlausible(bool ok2) {
+  return ok2 && bat.packVoltage >= 5.0f && bat.packVoltage <= cellCount * PACK_V_IMPLAUS_PER_CELL;
+}
 bool readAllData() {
+  idReadIssued = false;
   bool ok1 = readStaticInfo();
   // No static answer = no pack (or a dead BMS): skip the live read, which would retry for
   // several seconds with the previous pack's command version.
   if (!ok1) { bat.valid = false; return false; }
   bool ok2 = readLiveData();
+  // The #36 id read was benched on one pack only. If this pack did not read after it, the
+  // ENABLE low did not end its silent state: wait the 2 s idle that also ends it, then read again
+  // without the id read, and never ask this pack again (it stays "LXT ?").
+  if (idReadIssued && !liveReadPlausible(ok2)) {
+    memcpy(idReadSkipRom, bat.romId, 8);
+    idReadSkipSet = true;
+    delay(2000);
+    if (!readStaticInfo()) { bat.valid = false; return false; }
+    ok2 = readLiveData();
+  }
   // A reading is only trustworthy with plausible live cell data. Very old / marginal packs
   // can answer the static frame (or the F0513 fallback) while the live read is silent or
   // all-FF; without this guard that surfaced as a false "0.0 V healthy/unlock" tile. A 5S
@@ -262,9 +301,7 @@ bool readAllData() {
   // data", not "empty pack".
   // Upper bound (#54/#50): no 5S pack reads above 22 V; a corrupted D7 pack field (29.6 V in
   // issue #16) or an F0513 cell sum past it is a bad read, never a tile.
-  if (!ok2 || bat.packVoltage < 5.0f || bat.packVoltage > cellCount * PACK_V_IMPLAUS_PER_CELL) {
-    bat.valid = false; return false;
-  }
+  if (!liveReadPlausible(ok2)) { bat.valid = false; return false; }
   return true;
 }
 bool tempImplausible(float t) { return t < TEMP_MIN_PLAUS || t > TEMP_MAX_PLAUS; }

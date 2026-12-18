@@ -53,7 +53,7 @@ echo "Building PocketOBI $VER from $REF: $ENVS"
 for env in $ENVS; do
     (cd "$WT" && pio run -e "$env")
     BA=$(find "$CORE/packages/framework-arduinoespressif32" -name boot_app0.bin | head -1)
-    case $env in esp32-c3*) chip=esp32c3; bl=0x0 ;; es3c28p*) chip=esp32s3; bl=0x0 ;; *) chip=esp32; bl=0x1000 ;; esac
+    case $env in esp32-c3*) chip=esp32c3; bl=0x0 ;; es3c28p*|s3-*) chip=esp32s3; bl=0x0 ;; *) chip=esp32; bl=0x1000 ;; esac   # S3 boots at 0x0 (s3-st7796u merged at 0x1000 in 2.10.0-2.10.1)
     b=$WT/.pio/build/$env; n=PocketOBI-v$VER-$env
     # merge_bin / --flash_mode: the spelling both esptool v4 and v5 accept
     $ESPTOOL --chip $chip merge_bin -o "$OUT/$n.bin" --flash_mode keep --flash_size keep \

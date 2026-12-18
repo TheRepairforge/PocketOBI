@@ -6,6 +6,29 @@ Versioning follows [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH
 The version is defined in `pocketobi.h` as `FW_VERSION` and shown
 on the boot splash and the About screen.
 
+## [2.10.2] - 2026-12-18
+
+### Added
+- **Older packs that show "LXT ?" now show their model when it can be read safely** (#36). These packs answer
+  the main frame but return no text model. PocketOBI now asks for the model the way these packs understand,
+  then briefly drops the ENABLE line so the pack answers the next reads again: without that, the pack stays
+  silent after the model question, which is what stopped these packs from reading on 2.10.0 (#54). Checked on
+  a real BL1830 of this generation: its model, then every read, six times out of six. The model is taken
+  only when it is an 18 V number (BL18xx). A pack that shows a charger lock or the error flag is not asked
+  and stays "LXT ?", so nothing changes before an unlock or a Reset error. If a pack still does not read
+  after the model question, PocketOBI waits 2 s, reads it again without asking, and does not ask that pack
+  again until the next restart: that read then takes about 2 s longer once. Asking takes about one second
+  on each read of these packs. Packs that already showed their model are not affected.
+
+### Fixed
+- **ESP32-S3 + ST7796U board: the single `.bin` image now starts when flashed at 0x0.** In 2.10.0 and 2.10.1
+  that image put its bootloader at 0x1000, where an ESP32 expects it, while an ESP32-S3 starts from 0x0; the
+  `OFFSETS.txt` in its `-parts.zip` gave the same 0x1000. Both now say 0x0.
+- **Touch boards: calibrating with Flip screen on no longer leaves the touch inverted** (#55, @tweakertje).
+  The calibration already measured the rotated screen and the flip was then applied a second time. The
+  calibration is now stored for the unrotated panel, so it stays right when Flip screen is toggled later. If you calibrated with Flip screen on, run Calibrate
+  once more after updating.
+
 ## [2.10.1] - 2026-12-15
 
 ### Fixed

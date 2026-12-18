@@ -19,6 +19,14 @@ void fakepackClear();                                     // no pack: every key 
 void fakepackSet(const char *key, std::vector<Bytes> answers);
 int  fakepackCount(const char *key);                      // transactions whose writes were exactly `key`
 const std::vector<std::string> &fakepackLog();            // every transaction's writes, in order
+// Opt-in model of a frame-answering silent-model pack after the F0513 id read (#36/#54), as
+// measured on a real hybrid BL1830 (bench 2026-12-18, 6 runs): once "31" has run, every other read
+// answers 0xFF, through more than 4 s of traffic, until `enablePin` has been driven low for at least
+// SHIM_LONG_LOW_US (busPowerCycle) or the bus has been idle for 2 s. A CLEAR does not end it here
+// (not needed on the bench, and it would spend the unlock's arm). Off after fakepackClear().
+// lowReleases=false: a pack the ENABLE low does not release, only the 2 s idle (an unbenched
+// pack, the fail-safe in readAllData).
+void fakepackLatchAfterId(bool on, uint8_t enablePin, bool lowReleases = true);
 
 // Little helpers for building answers.
 Bytes le16b(uint16_t v);                                  // 2 bytes, little-endian

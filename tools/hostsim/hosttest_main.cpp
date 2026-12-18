@@ -69,8 +69,46 @@ static void begin(const char *name) {
   g_case = name; printf("- %s\n", name);
   fakepackClear(); bat = BatteryData(); cellCount = 5;
 }
+// A pack that goes silent after the F0513 id read until a 100 ms ENABLE low (fakepack.h, bench
+// 2026-12-18). ENABLE starts driven low, as setup() leaves it, so its lows are seen.
+static void latchPack() {
+  pinMode(ENABLE_PIN, OUTPUT); digitalWrite(ENABLE_PIN, LOW);
+  fakepackLatchAfterId(true, ENABLE_PIN);
+}
 
 // ---- Cases ----
+static void case36FailSafe() {
+  // A silent-model pack the ENABLE low does NOT release (only the 2 s idle does): nobody benched
+  // the #54 packs (a BL1440, a BL1820B) with the 2.10.2 sequence. The read must still succeed,
+  // through the fail-safe re-read, and the pack must not be asked again on the next refresh.
+  begin("#36 fail-safe: a pack the ENABLE low does not release reads, and is asked once only");
+  pinMode(ENABLE_PIN, OUTPUT); digitalWrite(ENABLE_PIN, LOW);
+  fakepackLatchAfterId(true, ENABLE_PIN, false);
+  fakepackSet(K_ROM, { Bytes{ 13, 2, 7, 0x13, 0x00, 0x00, 0x00, 0x5C } });   // its own ROM id
+  fakepackSet(K_MSG, { msgFrame(200, false) });
+  fakepackSet(K_F0513_ID, { Bytes{ 0x40, 0x14 } });
+  const float c[5] = { 3.70f, 3.71f, 3.69f, 3.70f, 6.50f };
+  f0513Cells(c); fakepackSet(K_F0513_T, { le16b(2972) });
+  CHECK(readAllData());
+  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 4);
+  CHECK(readAllData());                                   // refresh: no id read, reads at once
+  CHECK(fakepackCount(K_F0513_ID) == 1 && fakepackCount(K_CLEAR) == 0);
+}
+static void case36ErrorFlagNoId() {
+  begin("#36: silent model, error flag set (a Reset error may follow): no id read, LXT ?");
+  latchPack();
+  Bytes m = msgFrame(1, false);
+  nybSet(m.data(), 40, 1);
+  nybSet(m.data(), 43, csCalc(m.data(), 32, 40));
+  fakepackSet(K_ROM, { rom() });
+  fakepackSet(K_MSG, { m });
+  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });
+  const float c[5] = { 3.80f, 3.81f, 3.80f, 3.79f, 3.80f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
+  CHECK(bat.locked && strcmp(bat.model, "LXT ?") == 0);
+  CHECK(fakepackCount(K_F0513_ID) == 0);
+}
 static void caseHealthy() {
   begin("standard BL1850B, healthy");
   standardPack("BL1850B");
@@ -140,10 +178,13 @@ static void caseSenseWire() {
 }
 static void case43Bl1440() {
   begin("#43 BL1440: silent model, D7 silent, fifth F0513 reading 6.5 V -> 4S read-only");
+  latchPack();
   standardPack(nullptr);                                  // MODEL silent -> "LXT ?"
+  fakepackSet(K_F0513_ID, { Bytes{ 0x40, 0x14 } });      // BL14xx is never taken from the id read (#36)
   const float c[5] = { 3.70f, 3.71f, 3.69f, 3.70f, 6.50f };
   f0513Cells(c); fakepackSet(K_F0513_T, { le16b(2972) });
   CHECK(readAllData());
+  CHECK(strcmp(bat.model, "LXT ?") == 0);
   CHECK(cellCount == 4 && packReadOnly());
   CHECK(near(bat.packVoltage, 14.80f));
   CHECK(fakepackCount(K_CLEAR) == 0);                     // CLEARs only on an F0513 pack
@@ -151,23 +192,47 @@ static void case43Bl1440() {
 }
 static void case54F0513ReadRegression() {
   // #54: on 2.10.0 a frame-answering silent-model pack (the older F0513 generation, e.g. yukonx's
-  // BL1440) issued an F0513 id read (0x31) to recover its model (#36). On a real pack that extra
-  // transaction left the BMS in a state that broke the following cell read, so the pack stopped
-  // reading on 2.10.0. The fix drops that read: a silent-model pack stays "LXT ?" (as in 2.9.2)
-  // and no 0x31 is sent before the live read. The hostsim fakepack answers every command and does
-  // not model the real pack's post-command state, so this pins the fix's MECHANISM (no extra 0x31
-  // transaction), not the electrical failure itself -- that is the bench check on #54. This case
-  // fails on 2.10.0 (model "BL1830", one 0x31 issued) and passes with the fix.
-  begin("#54 F0513 read regression: frame-answering silent model -> LXT ?, no 0x31 before the read");
+  // BL1440) issued an F0513 id read (0x31) to recover its model (#36), and the pack stopped reading.
+  // 2.10.1 dropped that read ("LXT ?" again). Bench 2026-12-18 (a hybrid BL1830, 6 runs): after the
+  // id read every read is silent, through seconds of traffic, until ENABLE is held low 100 ms
+  // (busPowerCycle) or the bus idles 2 s; no CLEAR needed. The fakepack models that state
+  // (fakepackLatchAfterId). 2.10.2: id read, then busPowerCycle, then the reads. This case fails on
+  // 2.10.0 (the read fails) and on 2.10.1 (model "LXT ?"), and passes with the fix.
+  begin("#54/#36 silent model, D7 answers: id read + ENABLE low -> BL1830, reads, twice");
+  latchPack();
   standardPack(nullptr);
-  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });      // would spell BL1830 if the read were issued
+  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });
   const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0 && strcmp(bat.commandVersion, "") == 0);
+  CHECK(strcmp(bat.model, "BL1830") == 0 && strcmp(bat.commandVersion, "") == 0);
   CHECK(cellCount == 5 && !packReadOnly());
-  CHECK(fakepackCount(K_F0513_ID) == 0);                 // the #36 0x31 model read is no longer issued
   CHECK(computeVerdict() == V_HEALTHY);
+  CHECK(readAllData());                                   // a refresh reads again (same sequence)
+  CHECK(strcmp(bat.model, "BL1830") == 0);
+  CHECK(fakepackCount(K_F0513_ID) == 2 && fakepackCount(K_CLEAR) == 0);
+}
+static void case36HybridModel() {
+  begin("#36 hybrid (D7 silent, F0513 cells), no lock: id read + ENABLE low -> BL1830, cells read");
+  latchPack();
+  standardPack(nullptr);
+  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });
+  const float c[5] = { 3.45f, 3.45f, 3.46f, 3.45f, 3.45f };
+  f0513Cells(c); fakepackSet(K_F0513_T, { le16b(2972) });
+  CHECK(readAllData());
+  CHECK(strcmp(bat.model, "BL1830") == 0 && cellCount == 5);
+  CHECK(near(bat.cell[2], 3.46f));
+  CHECK(fakepackCount(K_CLEAR) == 0);
+}
+static void case36NoiseId() {
+  begin("#36 id read answers noise (not a BL18 BCD number): LXT ?, reads");
+  latchPack();
+  standardPack(nullptr);
+  fakepackSet(K_F0513_ID, { Bytes{ 0x7A, 0x03 } });
+  const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
+  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 5);
 }
 static void caseIdentified18vHighCell5() {
   begin("identified BL1830B, D7 silent, fifth reading 7.4 V -> rejected read, not 4S (2.9.1)");
@@ -272,13 +337,15 @@ static void case41UnlockHeld() {
 // CC F0 00 is accepted once per insertion, so the whole flow sends it exactly once.
 static void case36UnlockArmOnce() {
   begin("#36: locked BL1830, silent model: Repair read + re-read + unlock send CC F0 00 once");
+  latchPack();
   standardPack(nullptr, true);
   fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });
   const float c[5] = { 3.80f, 3.81f, 3.80f, 3.79f, 3.80f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
   CHECK(readAllData());
-  CHECK(fakepackCount(K_CLEAR) == 0);
+  CHECK(strcmp(bat.model, "LXT ?") == 0);                 // charger-locked: no id read before an unlock (2.10.2)
+  CHECK(fakepackCount(K_F0513_ID) == 0 && fakepackCount(K_CLEAR) == 0);
   unlockRepair(progressRedraw);
   CHECK(fakepackCount(K_CLEAR) == 1);
 }
@@ -433,7 +500,7 @@ static void caseNoPack() {
 int main() {
   printf("PocketOBI host decode tests (fakepack)\n");
   caseHealthy(); caseChargerLocked(); caseErrorFlagOnly(); caseIntermittentFrame(); caseD7Dropout(); caseSenseWire();
-  case43Bl1440(); case54F0513ReadRegression();
+  case43Bl1440(); case54F0513ReadRegression(); case36HybridModel(); case36NoiseId(); case36ErrorFlagNoId(); case36FailSafe();
   caseIdentified18vHighCell5();
   case86MissedAnswer(); case86RealZero(); case86HalfAnswer(); case86AllZero();
   case41ReleasedDuringScreen(); case41PowerCycleKept(); case41UnlockHeld(); case36UnlockArmOnce(); case41BootReleased(); case88BridgeGapHeld();
