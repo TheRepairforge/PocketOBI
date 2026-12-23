@@ -32,15 +32,15 @@ If it saved one of your packs, you can support the project on [Ko-fi](https://ko
 ## Platform family
 
 PocketOBI started on Makita LXT (18V) — this repo — and is growing into a small
-family of standalone OBI-client readers, one per battery platform. Same
-hardware/UI approach, same protocol-first philosophy, different pack connector
-and decode tables under the hood.
+family of standalone readers, one per battery platform. Same hardware/UI
+approach, same protocol-first philosophy; each platform has its own pack
+connector, protocol and decode tables.
 
 | Platform | Tag | Status |
 |---|---|---|
 | Makita LXT (18V) | ![LXT](https://img.shields.io/badge/-LXT-f4611c) | ✅ shipping — this repo |
 | Makita XGT (40V) | ![XGT](https://img.shields.io/badge/-XGT-2563eb) | 🔜 planned |
-| HiKOKI (BSL) | ![BSL](https://img.shields.io/badge/-BSL-16a34a) | 🚧 in progress |
+| HiKOKI MultiVolt (BSL) | ![BSL](https://img.shields.io/badge/-BSL-16a34a) | ✅ shipping — [PocketOBI-BSL](https://github.com/TheRepairforge/PocketOBI-BSL) |
 
 Each sibling gets its own repo once it's ready to publish; this table (and its
 own release badge) grows as they ship.
