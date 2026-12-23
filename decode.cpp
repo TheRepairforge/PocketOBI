@@ -302,14 +302,16 @@ bool readAllData() {
   // Upper bound (#54/#50): no 5S pack reads above 22 V; a corrupted D7 pack field (29.6 V in
   // issue #16) or an F0513 cell sum past it is a bad read, never a tile.
   if (!liveReadPlausible(ok2)) { bat.valid = false; return false; }
-  // A silent-model pack (#43/#54) cannot give its exact model, but the cell count the read has just
-  // settled names its voltage class — 4S = 14.4 V, 5S = 18 V — which is more useful than a bare "?"
-  // and is a fact the cells prove, with no extra bus traffic and no claim about the exact model
-  // (BL1440 vs BL1430…, which lives in flash we do not read). Done here, after a plausible read and
-  // after the 4S detection in readLiveData, which keys off the exact "LXT ?". A 5S pack that gave an
-  // 18 V model on the id read (#36) is already "BL18xx" and is not touched.
-  if (strcmp(bat.model, "LXT ?") == 0)
-    strcpy(bat.model, cellCount == 4 ? "LXT 14.4V" : "LXT 18V");
+  // A silent-model pack (#43/#54) cannot give its exact model, but the cells can name its voltage
+  // class: a fifth reading that is not a cell means 4S = 14.4 V (found in readF0513Cells), five real
+  // cells mean 5S = 18 V. Assert a class only when the cells prove it: a fifth cell near 0 is
+  // ambiguous (a 4S pack, or a 5S with a broken cell-5 sense line, D64), so it stays "LXT ?" and the
+  // sense-wire verdict still speaks. No extra bus traffic, no claim of the exact model (BL1440 vs
+  // BL1430…). Done after a plausible read; a 5S pack identified on the id read (#36) is "BL18xx".
+  if (strcmp(bat.model, "LXT ?") == 0) {
+    if (cellCount == 4)                   strcpy(bat.model, "LXT 14.4V");
+    else if (bat.cell[4] >= CELL_V_SENSE) strcpy(bat.model, "LXT 18V");
+  }
   return true;
 }
 bool tempImplausible(float t) { return t < TEMP_MIN_PLAUS || t > TEMP_MAX_PLAUS; }

@@ -234,6 +234,20 @@ static void case36NoiseId() {
   CHECK(readAllData());
   CHECK(strcmp(bat.model, "LXT 18V") == 0 && cellCount == 5);   // 5S voltage-class label (#43)
 }
+static void case43AmbiguousFifth() {
+  // #43/D64: a silent-model pack whose fifth cell reads ~0 is ambiguous — it could be a 4S pack,
+  // or a 5S pack with a broken cell-5 sense line. We must NOT assert "LXT 18V" there: the model
+  // stays "LXT ?", and the sense-wire fault still speaks.
+  begin("#43 silent model, fifth cell ~0: ambiguous -> stays LXT ?, sense-wire fault");
+  latchPack();
+  standardPack(nullptr);
+  fakepackSet(K_F0513_ID, { Bytes{ 0x7A, 0x03 } });      // id read noise -> no BL18 model
+  const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 0.00f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
+  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 5);
+  int g; CHECK(findHardwareFault(&g, nullptr, 0) == HW_SENSE_WIRE && g == 5);
+}
 static void caseIdentified18vHighCell5() {
   begin("identified BL1830B, D7 silent, fifth reading 7.4 V -> rejected read, not 4S (2.9.1)");
   standardPack("BL1830B");   // the ASCII test needs 7 printable bytes
@@ -501,6 +515,7 @@ int main() {
   printf("PocketOBI host decode tests (fakepack)\n");
   caseHealthy(); caseChargerLocked(); caseErrorFlagOnly(); caseIntermittentFrame(); caseD7Dropout(); caseSenseWire();
   case43Bl1440(); case54F0513ReadRegression(); case36HybridModel(); case36NoiseId(); case36ErrorFlagNoId(); case36FailSafe();
+  case43AmbiguousFifth();
   caseIdentified18vHighCell5();
   case86MissedAnswer(); case86RealZero(); case86HalfAnswer(); case86AllZero();
   case41ReleasedDuringScreen(); case41PowerCycleKept(); case41UnlockHeld(); case36UnlockArmOnce(); case41BootReleased(); case88BridgeGapHeld();
