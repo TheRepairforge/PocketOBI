@@ -201,6 +201,7 @@ bool resetReread = true;           // false: the re-read after the reset failed,
 // Unlock/repair feedback: charger-lock causes before -> after (bitmask, see LF_*).
 uint8_t unlockCausesBefore = 0;
 uint8_t unlockCausesAfter = 0;
+CommErr commError = CE_NO_ANSWER;   // which Comm error screen (#93, #94)
 
 // ---------- Encoder ----------
 // Software decoding via RotaryEncoder (Matthias Hertel). Robust state machine:

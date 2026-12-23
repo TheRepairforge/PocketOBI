@@ -77,6 +77,10 @@ enum StrId {
   S_EST_CYCLES,
   // #35: the temperature unit, so a language can use its own sign (Japanese: U+2103).
   S_DEG_C,
+  // #93: the unlock refused a frame that came back partial (no write); it was the comm error text.
+  S_W_READ_PARTIAL, S_SUB_NOT_WRITTEN, S_STEP_READ_AGAIN,
+  // #94: a read that failed after the pack answered, and a pack that changed before the write.
+  S_W_PACK_CHANGED, S_SUB_PARTIAL_ANSWER, S_STEP_READ_PACK,
   S_COUNT
 };
 const char* const STRTAB[S_COUNT][LANG_COUNT] = {
@@ -238,4 +242,10 @@ const char* const STRTAB[S_COUNT][LANG_COUNT] = {
   /*S_W_F0513_UNVALIDATED*/ { "F0513 chip: unlock may not hold.", "Puce F0513: peut ne pas tenir.", "F0513-Chip: hält evtl. nicht.", "Chip F0513: puede no aguantar." },
   /*S_EST_CYCLES*/  { "est. from cycles", "estimé sur cycles", "aus Zyklen geschätzt", "estimado por ciclos" },
   /*S_DEG_C*/       { "C",               "C",                "C",                 "C" },
+  /*S_W_READ_PARTIAL*/ { "READ INCOMPLETE", "LECTURE INCOMPLÈTE", "UNVOLLSTÄNDIG", "LECTURA INCOMPLETA" },
+  /*S_SUB_NOT_WRITTEN*/ { "Nothing was written to the pack", "Rien n'a été écrit dans le pack", "Nichts in den Akku geschrieben", "No se escribió nada en la batería" },
+  /*S_STEP_READ_AGAIN*/ { "Read it again from Repair", "Relis-le depuis Réparer", "Neu lesen über Reparatur", "Vuelve a leer desde Reparar" },
+  /*S_W_PACK_CHANGED*/ { "PACK CHANGED", "PACK MODIFIÉ", "AKKU VERÄNDERT", "BATERÍA ALTERADA" },
+  /*S_SUB_PARTIAL_ANSWER*/ { "Pack answered, a read failed", "Réponse, mais lecture ratée", "Antwort da, Lesefehler", "Responde, lectura fallida" },
+  /*S_STEP_READ_PACK*/ { "Read the pack again", "Relis le pack", "Akku neu lesen", "Vuelve a leer la batería" },
 };

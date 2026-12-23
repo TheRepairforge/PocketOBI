@@ -175,6 +175,12 @@ const char* const STRTAB_KO[] = {
   /*S_W_F0513_UNVALIDATED*/   "F0513: 해제가 유지 안 될 수 있음", // EN: "F0513 chip: unlock may not hold."
   /*S_EST_CYCLES*/            nullptr, // EN: "est. from cycles"
   /*S_DEG_C*/                 nullptr, // EN: "C"
+  /*S_W_READ_PARTIAL*/        "판독 불완전", // EN: "READ INCOMPLETE"
+  /*S_SUB_NOT_WRITTEN*/       "팩에 아무것도 쓰지 않았습니다", // EN: "Nothing was written to the pack"
+  /*S_STEP_READ_AGAIN*/       "수리에서 다시 판독", // EN: "Read it again from Repair"
+  /*S_W_PACK_CHANGED*/        "팩 변경됨", // EN: "PACK CHANGED"
+  /*S_SUB_PARTIAL_ANSWER*/    "응답 있음, 읽기 실패", // EN: "Pack answered, a read failed"
+  /*S_STEP_READ_PACK*/        "팩을 다시 판독", // EN: "Read the pack again"
 };
 static_assert(sizeof(STRTAB_KO) / sizeof(STRTAB_KO[0]) == S_COUNT,
               "strings_ko.h: one entry per StrId, in enum order");

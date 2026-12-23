@@ -6,6 +6,39 @@ Versioning follows [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH
 The version is defined in `pocketobi.h` as `FW_VERSION` and shown
 on the boot splash and the About screen.
 
+## [2.10.3] - 2026-12-23
+
+### Changed
+- **Packs that read as "LXT ?" now show their voltage class instead** (#43, #54, @yukonx). These are older
+  packs that answer the main frame but return no text model and whose exact model cannot be read. PocketOBI
+  already works out whether such a pack is a 4-cell 14.4 V pack or a 5-cell 18 V pack from the cells it reads,
+  so it now says so: **"LXT 14.4V"** for a 14.4 V pack (like the BL1440) and **"LXT 18V"** for an 18 V one,
+  rather than a bare "LXT ?". This is display only — it reads the pack exactly as before, adds no extra step,
+  and does not claim the precise model (BL1440 vs BL1430…), which these packs do not report. Packs that give
+  their model are unchanged, and a 14.4 V pack stays read-only as before.
+
+- **"No response" only when the pack really did not answer.** The error screen used to say "No response" and
+  ask to check the wiring whenever a read failed, even when the pack had answered. It now tells three cases
+  apart:
+  - the pack answered but part of a reading did not come back: "Read incomplete", "Pack answered, a read
+    failed", then re-seat the pack and read it again;
+  - the unlock refused the block it read back because bytes were missing (it writes nothing then, since
+    2.9.2): "Read incomplete", "Nothing was written to the pack", then re-seat the pack and read it again from
+    Repair;
+  - the block read right before the unlock differs from the one Repair showed, with nothing missing (the pack
+    changed in between): "Pack changed", "Nothing was written to the pack", then read it again from Repair.
+  In every language; the new lines are our own translations outside English, corrections welcome.
+
+### Fixed
+- **A healthy pack could show "Temp reading off".** When the pack answered the live read only in part, a
+  temperature that came back as 0xFF 0xFF was decoded as about 6280 °C, a thermistor fault on a pack with
+  nothing wrong (and a missed answer read as 00 00, about -273 °C, did the same). A temperature outside
+  -100..+250 °C is now treated as no read, as a cell voltage that came back as 0xFF already was: the screen
+  says "Read incomplete" and asks to re-seat the pack and read it again. A sensor that is really dead (stuck
+  inside that window) still shows as a fault. On the oldest packs (F0513), whose temperature is never used
+  for the verdict, an unanswered temperature now shows "--" instead of a number, on the Debug screen too.
+  A pack read cell by cell is asked again for a temperature it missed before the read counts as incomplete.
+
 ## [2.10.2] - 2026-12-18
 
 ### Added

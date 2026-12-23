@@ -363,6 +363,7 @@ static void diagFinding(Finding &f) {
 // Temperature value as the pack reports it (0.1 K steps): "cell/board C", or a single sensor.
 // The unit is a string (S_DEG_C) so a language can use its own sign (#35).
 static void fmtTemp(char *out, size_t n) {
+  if (!bat.tempCellValid) { snprintf(out, n, "--"); return; }   // F0513 temperature read unanswered (#94 M2)
   if (bat.boardTempValid) snprintf(out, n, "%.1f/%.1f %s", bat.tempCell, bat.tempMosfet, tr(S_DEG_C));
   else                    snprintf(out, n, "%.1f %s", bat.tempCell, tr(S_DEG_C));   // single sensor
 }
@@ -378,7 +379,8 @@ void drawBatteryOverview() {
   const int y = CONTENT_Y + STATUS_H + CARD_GAP, rx = GUTTER + COL2_W + CARD_GAP;
   char buf[32], cap[32];
   if (bat.valid) {
-    const bool tPinned = tempImplausible(bat.tempCell) || (bat.boardTempValid && tempImplausible(bat.tempMosfet));
+    const bool tPinned = bat.tempCellValid &&
+                         (tempImplausible(bat.tempCell) || (bat.boardTempValid && tempImplausible(bat.tempMosfet)));
     // Pinned sensor = confirmed fault (red); spread-only = empirical suspicion (orange, explained on Health).
     const uint16_t tcol = tPinned ? COL_RED : (thermistorSuspect() ? COL_ORANGE : COL_TEXT);
     snprintf(buf, sizeof(buf), "%.2f V", bat.packVoltage);
@@ -447,7 +449,8 @@ void drawBatteryHealth() {
                                         if (bat.cell[i] > mx) mx = bat.cell[i]; }
   snprintf(buf, sizeof(buf), "%.3f-%.3f V", mn, mx);
   kpiCard(cx, y1 + KPI_H + CARD_GAP, kw, KPI_H, iconDoc, tr(S_CELLS), buf, bat.cellDiff > DIFF_BAD ? COL_RED : COL_GREEN);
-  const uint16_t tc = thermistorFault() ? COL_RED : (thermistorSuspect() ? COL_ORANGE : COL_GREEN);
+  const uint16_t tc = !bat.tempCellValid ? COL_MUTED
+                    : thermistorFault() ? COL_RED : (thermistorSuspect() ? COL_ORANGE : COL_GREEN);
   fmtTemp(buf, sizeof(buf));
   // The cell/board spread lives here (D46 Q3): it is what makes the thermistor "suspect".
   char cap[24]; cap[0] = 0;
@@ -699,7 +702,9 @@ void drawDebugRaw() {
   snprintf(b, sizeof(b), "%.2f V", bat.packVoltage);                                   monoKv(kx, y, vx, "PACK", b); y += dy;
   snprintf(b, sizeof(b), "%.3f %.3f %.3f %.3f %.3f", bat.cell[0], bat.cell[1], bat.cell[2], bat.cell[3], bat.cell[4]);
   monoKv(kx, y, vx, "CELLS", b); y += dy;
-  snprintf(b, sizeof(b), "%.1f / %.1f C", bat.tempCell, bat.tempMosfet);            monoKv(kx, y, vx, "TEMP", b); y += dy;
+  if (bat.tempCellValid) snprintf(b, sizeof(b), "%.1f / %.1f C", bat.tempCell, bat.tempMosfet);
+  else                   snprintf(b, sizeof(b), "-- / %.1f C", bat.tempMosfet);   // unanswered word (#94)
+  monoKv(kx, y, vx, "TEMP", b); y += dy;
   // Raw D6 fault markers (0x58D/0x309), research only, not interpreted (D24).
   snprintf(b, sizeof(b), "%02X/%02X", bat.faultMkA, bat.faultMkB);                      monoKv(kx, y, vx, "FAULTMK", b); y += dy;
   lockCausesText(lockCauses(bat.msg), b, sizeof(b));                                   monoKv(kx, y, vx, "LOCK/CS", b); y += dy;
@@ -713,6 +718,23 @@ void drawDebugRaw() {
 // then what actually fixes it on the bench.
 void drawCommError() {
   header(tr(S_HDR_COMM_ERROR));
+  // The pack answered, so "no response / check wiring" would be wrong: say what happened, then
+  // re-seat and read again. CE_READ_PARTIAL: a read failed after the static answer (#94).
+  // CE_WRITE_PARTIAL: the unlock refused a frame with missing bytes (#93). CE_PACK_CHANGED: the
+  // fresh frame before the write differs from the diagnosis, none missing. The last two wrote nothing.
+  if (commError != CE_NO_ANSWER) {
+    StrId w = commError == CE_PACK_CHANGED ? S_W_PACK_CHANGED : S_W_READ_PARTIAL;
+    StrId sub = commError == CE_READ_PARTIAL ? S_SUB_PARTIAL_ANSWER : S_SUB_NOT_WRITTEN;
+    StrId again = commError == CE_READ_PARTIAL ? S_STEP_READ_PACK : S_STEP_READ_AGAIN;
+    statusCardText(CONTENT_Y, tr(w), COL_YELLOW, tr(sub));
+    const char *steps[2] = { tr(S_STEP_RESEAT), tr(again) };
+    // A changed pack needs a fresh diagnosis, not re-seating: one step.
+    int n = commError == CE_PACK_CHANGED ? 1 : 2;
+    if (n == 1) steps[0] = steps[1];
+    stepListCard(CONTENT_Y + STATUS_H + CARD_GAP, CONTENT_H - STATUS_H - CARD_GAP, tr(S_LBL_TRY), steps, n);
+    footer(S_H_CLICK_BACK);
+    return;
+  }
   statusCardText(CONTENT_Y, tr(S_W_NO_RESPONSE), COL_YELLOW, tr(S_SUB_NO_ANSWER));
   const char *steps[3] = { tr(S_STEP_DATA), tr(S_STEP_PULLUPS), tr(S_STEP_RESEAT) };   // one complete check each
   stepListCard(CONTENT_Y + STATUS_H + CARD_GAP, CONTENT_H - STATUS_H - CARD_GAP, tr(S_LBL_TRY), steps, 3);
@@ -992,6 +1014,7 @@ void render() {
   if (clear) tft.fillScreen(COL_BG);
   lastRenderedState = (int)state;
   lastBatteryPage = batteryPage;
+  if (state != COMM_ERROR) commError = CE_NO_ANSWER;   // whatever left the screen (click, back, home, touch)
   switch (state) {
     case LAUNCHER:       drawLauncher();     break;
     case BATTERY:        drawBatteryPage();  break;

@@ -95,7 +95,10 @@ static const DemoShot SHOTS[] = {
   {"bridge off",     [] { state = PC_BRIDGE; bridgeActive = false; }, false},
   {"about",          [] { state = ABOUT; aboutEgg = 0; }, false},
   {"about egg",      [] { state = ABOUT; aboutEgg = 3; }, false},
-  {"comm error",     [] { state = COMM_ERROR; }, false},
+  {"comm error",     [] { state = COMM_ERROR; commError = CE_NO_ANSWER; }, false},
+  {"unlock partial", [] { state = COMM_ERROR; commError = CE_WRITE_PARTIAL; }, false},
+  {"read partial",   [] { state = COMM_ERROR; commError = CE_READ_PARTIAL; }, false},
+  {"pack changed",   [] { state = COMM_ERROR; commError = CE_PACK_CHANGED; }, false},
 };
 static const int NSHOTS = sizeof(SHOTS) / sizeof(SHOTS[0]);
 

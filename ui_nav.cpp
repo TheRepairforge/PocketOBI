@@ -9,6 +9,14 @@
 #include "ui_nav.h"
 #include "bridge.h"
 
+// A failed readAllData(): "no response" only if the pack did not answer at all. If it answered the
+// static read and a later read failed (e.g. the tail of the live read, #94), the wiring works:
+// the screen says the read was incomplete, re-seat and read again.
+static void readFailed() {
+  commError = readAnswered ? CE_READ_PARTIAL : CE_NO_ANSWER;
+  state = COMM_ERROR;
+}
+
 // A confirm screen can stay up while the pack is swapped. Re-read right before a BMS write and
 // compare the ROM id: unlockRepair() builds its frame from bat.msg, so a stale read would write one
 // pack's frame into another. On a different pack nothing is written and Battery shows the new one.
@@ -16,7 +24,7 @@ static bool samePackBeforeWrite() {
   uint8_t id[8];
   memcpy(id, bat.romId, sizeof(id));
   toast(tr(S_CONNECT_MSG), COL_YELLOW, false);
-  if (!readAllData()) { state = COMM_ERROR; return false; }
+  if (!readAllData()) { readFailed(); return false; }
   readExtended();
   if (memcmp(id, bat.romId, sizeof(id)) != 0) {
     toast(tr(S_TOAST_PACK_CHANGED), COL_YELLOW);
@@ -40,12 +48,12 @@ void activate(UiState s, int idx) {
         case 0: // Battery
           toast(tr(S_CONNECT_MSG), COL_YELLOW, false);
           if (readAllData()) { readExtended(); batteryPage = 0; state = BATTERY; }
-          else state = COMM_ERROR;
+          else readFailed();
           break;
         case 1: // Repair (wizard)
           toast(tr(S_CONNECT_MSG), COL_YELLOW, false);
           if (readAllData()) { readExtended(); state = REPAIR_DIAG; }
-          else state = COMM_ERROR;
+          else readFailed();
           break;
         case 2: toolIndex = 0; state = TOOLS; break;   // Tools
         case 3: aboutEgg = 0; aboutCrashDrawn = false; state = ABOUT; break;  // About (egg reset)
@@ -54,7 +62,7 @@ void activate(UiState s, int idx) {
     case BATTERY:                                      // click = refresh reading
       toast(tr(S_CONNECT_MSG), COL_YELLOW, false);
       if (readAllData()) { readExtended(); lastRenderedState = -1; }  // force a clean redraw
-      else state = COMM_ERROR;
+      else readFailed();
       break;
     case REPAIR_DIAG: {                                // continue to confirm
       switch (unlockGate(nullptr)) {                   // the same gate the confirm runs again (M3)
@@ -62,7 +70,7 @@ void activate(UiState s, int idx) {
         case UG_READ_ONLY:  toast(tr(S_W_NOT_SUPPORTED), COL_YELLOW); break;    // 14.4 V: read-only (#28), lock or stored error alike
         case UG_RESET_ONLY: toast(tr(S_TOAST_USE_RESET), COL_YELLOW); break;    // only the error register: Reset error clears it
         case UG_NOTHING:    toast(tr(S_TOAST_NOTHING), COL_MUTED); break;
-        case UG_FRAME:      state = COMM_ERROR; break;                          // the frame came back partial: read again
+        case UG_FRAME:      commError = CE_WRITE_PARTIAL; state = COMM_ERROR; break;  // partial frame: nothing written, read again (#93)
         case UG_OK:         state = CONFIRM_UNLOCK; break;
       }
       break;
@@ -76,7 +84,14 @@ void activate(UiState s, int idx) {
       if (g == UG_HW_FAULT) { toast(tr(S_TOAST_FIXHW), COL_RED); state = REPAIR_DIAG; break; }   // a fault the diagnosis missed
       // Partial frame: never written. Byte 31 only covers bytes 22-30, so the fresh read must also
       // equal the diagnosis frame byte for byte: a hole in bytes 0-21 on either read shows up here.
-      if (g == UG_FRAME || (g == UG_OK && memcmp(diagMsg, bat.msg, sizeof(diagMsg)) != 0)) {
+      if (g == UG_FRAME) { commError = CE_WRITE_PARTIAL; state = COMM_ERROR; break; }   // nothing written (#93)
+      if (g == UG_OK && memcmp(diagMsg, bat.msg, sizeof(diagMsg)) != 0) {
+        // A byte that reads FF on one side only is a missed answer; otherwise the pack's own state
+        // moved since the diagnosis (a charge counted, a flag set). Either way nothing is written.
+        bool missing = false;
+        for (size_t i = 0; i < sizeof(diagMsg); i++)
+          if (diagMsg[i] != bat.msg[i] && (diagMsg[i] == 0xFF || bat.msg[i] == 0xFF)) missing = true;
+        commError = missing ? CE_WRITE_PARTIAL : CE_PACK_CHANGED;
         state = COMM_ERROR; break;
       }
       if (g != UG_OK)       { state = BATTERY; break; }                         // nothing to repair (or 14.4 V) -> no write
@@ -104,7 +119,7 @@ void activate(UiState s, int idx) {
         case 2: ledsOff(); toast(tr(S_LEDS_OFF_MSG), COL_MUTED); break;
         case 3:
           toast(tr(S_CONNECT_MSG), COL_YELLOW, false);
-          if (!readAllData()) state = COMM_ERROR;
+          if (!readAllData()) readFailed();
           else if (packReadOnly()) toast(tr(S_W_NOT_SUPPORTED), COL_YELLOW);   // 14.4 V: read-only (#28)
           // F0513: its error register is not read (decode leaves bat.locked false), so the result screen
           // could only claim "no error" without knowing it (L33). Not offered.
@@ -112,7 +127,8 @@ void activate(UiState s, int idx) {
           else state = CONFIRM_RESET;
           break;
         case 4: toast(tr(S_CONNECT_MSG), COL_YELLOW, false);
-                state = readAllData() ? DEBUG_RAW : COMM_ERROR; break;
+                if (readAllData()) state = DEBUG_RAW; else readFailed();
+                break;
         case 5: settingsIndex = 0; state = SETTINGS; break;
       }
       break;

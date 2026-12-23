@@ -166,6 +166,8 @@ bool packReadOnly() { return cellCount == 4; }
 // Read the 5 cell voltages + temperature over the F0513 command set (CC 31..35, CC 52).
 // Used for genuine F0513 packs AND as a live fallback for old (2010-era) packs that answer the
 // standard AA static frame but are silent on the D7 live read: their cells live here.
+// A temperature word that can be a reading at all (TEMP_RAW_MIN..MAX, #94 M2).
+static bool tempRawAnswered(uint16_t raw) { return raw >= TEMP_RAW_MIN && raw <= TEMP_RAW_MAX; }
 bool readF0513Cells() {
   uint8_t tmp[8];
   // The two CLEARs only for a pack identified as F0513 (#43, test build): an old pack that answers
@@ -182,7 +184,10 @@ bool readF0513Cells() {
   sendCommand(F0513_VCELL3_CMD, c3);
   sendCommand(F0513_VCELL4_CMD, c4);
   sendCommand(F0513_VCELL5_CMD, c5);
-  sendCommand(F0513_TEMP_CMD, t);
+  // Asked again when it is no reading at all: this generation misses answers, and one miss would
+  // fail the read (and stop the #36 id read for this pack).
+  for (uint8_t r = 0; r < READ_RETRIES; r++)
+    if (sendCommand(F0513_TEMP_CMD, t) && tempRawAnswered(le16(t, 0))) break;
 
   bat.cell[0] = le16(c1, 0) / 1000.0;
   bat.cell[1] = le16(c2, 0) / 1000.0;
@@ -225,6 +230,12 @@ bool readF0513Cells() {
   }
   bat.packVoltage = sum;
   bat.cellDiff = mx - mn;
+  // An unanswered temperature word (#94 M2, see TEMP_RAW_MIN): for a standard pack that fell back
+  // here thermistorFault() judges it, so the read is rejected. On a genuine F0513 pack the
+  // temperature gates nothing (thermistorFault() skips F0513): keep the read, show it as unknown.
+  bool tAnswered = tempRawAnswered(le16(t, 0));
+  if (!tAnswered && strcmp(bat.commandVersion, "F0513") != 0) return false;
+  bat.tempCellValid = tAnswered;
   // F0513 temperature: same 1/10 K encoding as the standard path (raw/10 - 273.15).
   // Confirmed on a real F0513 pack (raw 2972 -> 24 C; a /100 decode gives an implausible
   // 29.7 C). tempMosfet has no F0513 equivalent.
@@ -252,6 +263,10 @@ bool readLiveData() {
   // Same reject as the F0513 path (#54): a marginal D7 answer comes back with every byte
   // trending to 0xFF (62-65 V cells). It is no read, not a pack with a hardware fault.
   for (int i = 0; i < cellCount; i++) if (bat.cell[i] > CELL_V_IMPLAUS) return false;
+  // Same for the temperatures (#94 M2): a reply whose tail did not answer carries 0xFFFF (6280 C)
+  // or a word trending to it in a sensor word, a missed answer 00 00. Not a thermistor fault: a
+  // dead sensor pins near -30 C or ~99 C, inside TEMP_RAW_MIN..MAX.
+  if (!tempRawAnswered(le16(payload, 14)) || !tempRawAnswered(le16(payload, 16))) return false;
 
   float mn = 99, mx = 0;
   for (int i = 0; i < cellCount; i++) {
@@ -269,6 +284,7 @@ bool readLiveData() {
   bat.tempCell = le16(payload, 14) / 10.0 - 273.15;
   bat.tempMosfet = le16(payload, 16) / 10.0 - 273.15;
   bat.boardTempValid = true;    // D7 path exposes both sensors
+  bat.tempCellValid = true;     // both words checked above
   return true;
 }
 // Read the static 0x33 message before the live data. Some packs stop answering the live
@@ -277,9 +293,19 @@ bool readLiveData() {
 static bool liveReadPlausible(bool ok2) {
   return ok2 && bat.packVoltage >= 5.0f && bat.packVoltage <= cellCount * PACK_V_IMPLAUS_PER_CELL;
 }
+bool readAnswered = false;
+// DATA held low (no pull-up, or a short to GND) reads 00 everywhere: a "frame" with no byte set, ROM id
+// included, came from no pack. A genuine F0513 pack has no frame (zeroed by readStaticInfo).
+static bool frameAllZero() {
+  if (strcmp(bat.commandVersion, "F0513") == 0) return false;
+  for (int i = 0; i < 8; i++) if (bat.romId[i]) return false;
+  for (int i = 0; i < 32; i++) if (bat.msg[i]) return false;
+  return true;
+}
 bool readAllData() {
   idReadIssued = false;
   bool ok1 = readStaticInfo();
+  readAnswered = ok1 && !frameAllZero();
   // No static answer = no pack (or a dead BMS): skip the live read, which would retry for
   // several seconds with the previous pack's command version.
   if (!ok1) { bat.valid = false; return false; }
@@ -302,6 +328,16 @@ bool readAllData() {
   // Upper bound (#54/#50): no 5S pack reads above 22 V; a corrupted D7 pack field (29.6 V in
   // issue #16) or an F0513 cell sum past it is a bad read, never a tile.
   if (!liveReadPlausible(ok2)) { bat.valid = false; return false; }
+  // A silent-model pack (#43/#54) cannot give its exact model, but the cells can name its voltage
+  // class: a fifth reading that is not a cell means 4S = 14.4 V (found in readF0513Cells), five real
+  // cells mean 5S = 18 V. Assert a class only when the cells prove it: a fifth cell near 0 is
+  // ambiguous (a 4S pack, or a 5S with a broken cell-5 sense line, D64), so it stays "LXT ?" and the
+  // sense-wire verdict still speaks. No extra bus traffic, no claim of the exact model (BL1440 vs
+  // BL1430…). Done after a plausible read; a 5S pack identified on the id read (#36) is "BL18xx".
+  if (strcmp(bat.model, "LXT ?") == 0) {
+    if (cellCount == 4)                   strcpy(bat.model, "LXT 14.4V");
+    else if (bat.cell[4] >= CELL_V_SENSE) strcpy(bat.model, "LXT 18V");
+  }
   return true;
 }
 bool tempImplausible(float t) { return t < TEMP_MIN_PLAUS || t > TEMP_MAX_PLAUS; }

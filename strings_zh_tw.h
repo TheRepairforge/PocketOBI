@@ -176,6 +176,12 @@ const char* const STRTAB_ZH_TW[] = {
   /*S_W_F0513_UNVALIDATED*/ "F0513 晶片：解鎖後可能再次鎖定。", // EN: "F0513 chip: unlock may not hold."
   /*S_EST_CYCLES*/            nullptr, // EN: "est. from cycles"
   /*S_DEG_C*/                 nullptr, // EN: "C"
+  /*S_W_READ_PARTIAL*/        "讀取不完整", // EN: "READ INCOMPLETE"
+  /*S_SUB_NOT_WRITTEN*/       "未向電池寫入任何內容", // EN: "Nothing was written to the pack"
+  /*S_STEP_READ_AGAIN*/       "請從維修重新讀取", // EN: "Read it again from Repair"
+  /*S_W_PACK_CHANGED*/        "電池已變化", // EN: "PACK CHANGED"
+  /*S_SUB_PARTIAL_ANSWER*/    "有回應，讀取失敗", // EN: "Pack answered, a read failed"
+  /*S_STEP_READ_PACK*/        "請重新讀取電池", // EN: "Read the pack again"
 };
 static_assert(sizeof(STRTAB_ZH_TW) / sizeof(STRTAB_ZH_TW[0]) == S_COUNT,
               "strings_zh_tw.h: one entry per StrId, in enum order");

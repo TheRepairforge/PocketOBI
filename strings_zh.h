@@ -176,6 +176,12 @@ const char* const STRTAB_ZH[] = {
   /*S_W_F0513_UNVALIDATED*/   "F0513 芯片：解锁后可能再次锁定。", // EN: "F0513 chip: unlock may not hold."
   /*S_EST_CYCLES*/            nullptr, // EN: "est. from cycles"
   /*S_DEG_C*/                 nullptr, // EN: "C"
+  /*S_W_READ_PARTIAL*/        "读取不完整", // EN: "READ INCOMPLETE"
+  /*S_SUB_NOT_WRITTEN*/       "未向电池写入任何内容", // EN: "Nothing was written to the pack"
+  /*S_STEP_READ_AGAIN*/       "请从维修重新读取", // EN: "Read it again from Repair"
+  /*S_W_PACK_CHANGED*/        "电池已变化", // EN: "PACK CHANGED"
+  /*S_SUB_PARTIAL_ANSWER*/    "有应答，读取失败", // EN: "Pack answered, a read failed"
+  /*S_STEP_READ_PACK*/        "请重新读取电池", // EN: "Read the pack again"
 };
 static_assert(sizeof(STRTAB_ZH) / sizeof(STRTAB_ZH[0]) == S_COUNT,
               "strings_zh.h: one entry per StrId, in enum order");

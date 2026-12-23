@@ -171,6 +171,12 @@ const char* const STRTAB_PL[] = {
   /*S_W_F0513_UNVALIDATED*/   "Chip F0513: może nie utrzymać.", // EN: "F0513 chip: unlock may not hold."
   /*S_EST_CYCLES*/            "szacowane z cykli", // EN: "est. from cycles" (ours, provisional)
   /*S_DEG_C*/                 nullptr, // EN: "C"
+  /*S_W_READ_PARTIAL*/        "NIEPEŁNY ODCZYT", // EN: "READ INCOMPLETE"
+  /*S_SUB_NOT_WRITTEN*/       "Nic nie zapisano w akumulatorze", // EN: "Nothing was written to the pack"
+  /*S_STEP_READ_AGAIN*/       "Odczytaj ponownie w Naprawie", // EN: "Read it again from Repair"
+  /*S_W_PACK_CHANGED*/        "AKUMULATOR ZMIENIONY", // EN: "PACK CHANGED"
+  /*S_SUB_PARTIAL_ANSWER*/    "Odpowiedź jest, odczyt nieudany", // EN: "Pack answered, a read failed"
+  /*S_STEP_READ_PACK*/        "Odczytaj akumulator ponownie", // EN: "Read the pack again"
 };
 static_assert(sizeof(STRTAB_PL) / sizeof(STRTAB_PL[0]) == S_COUNT,
               "strings_pl.h: one entry per StrId, in enum order");

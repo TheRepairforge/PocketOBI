@@ -7,6 +7,7 @@ bool readStaticInfo();
 bool readF0513Cells();
 bool readLiveData();
 bool readAllData();
+extern bool readAnswered;   // the last readAllData() got the static frame (a failure after it is a partial read)
 bool tempImplausible(float t);
 bool thermistorFault();
 bool packReadOnly();   // 14.4 V (4S) LXT pack: read and diagnose only, no BMS write (#28)

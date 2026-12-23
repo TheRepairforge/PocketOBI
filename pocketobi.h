@@ -39,8 +39,8 @@
 // consistent with it.
 #define FW_VER_MAJOR 2
 #define FW_VER_MINOR 10
-#define FW_VER_PATCH 2
-#define FW_VERSION "2.10.2"
+#define FW_VER_PATCH 3
+#define FW_VERSION "2.10.3"
 
 // Companion-app compatibility-contract version. Distinct from FW_VERSION: it bumps
 // ONLY when the coupling with the companion app changes — a bridge command is
@@ -136,6 +136,7 @@ struct BatteryData {
   float tempCell;
   float tempMosfet; // board/MOSFET sensor; valid only if boardTempValid
   bool  boardTempValid = false; // false = single-sensor read (F0513 cell path): ignore tempMosfet
+  bool  tempCellValid = true;   // false = a genuine F0513 pack whose temperature read did not answer (#94 M2)
   bool  latchedFault = false; // DISABLED (D24): D6 0x58D/0x309 is the model's resting constant, not a latch. Always false. Raw bytes in faultMkA/B.
   uint8_t asmY = 0, asmM = 0, asmD = 0;  // assembly date (D4 0x000-0x002, YY MM DD, year binary)
 
@@ -182,6 +183,11 @@ enum { LF_CS0 = 0x01, LF_CS2 = 0x02, LF_N34 = 0x04, LF_CS1 = 0x08 };
 // thermistor, not a real extreme temperature (a dead sensor pins near -30 C). The MIN is
 // -20 C; the MAX is kept deliberately tight at 80 C so a sensor that pins HIGH (~99 C) is
 // still caught, and a genuine 80-100 C pack at rest is abnormal anyway.
+// Raw temperature word (0.1 K) that can be a reading at all (#94 M2): -100 C .. +250 C. Outside it
+// the word was not answered (0xFFFF = 6280 C, a tail trending to 0xFF, a missed 00 00 = -273 C): no
+// read, never a thermistor verdict. A dead sensor pins near -30 C or ~99 C, well inside it.
+#define TEMP_RAW_MIN    1732
+#define TEMP_RAW_MAX    5232
 #define TEMP_MIN_PLAUS  -20.0f
 #define TEMP_MAX_PLAUS   80.0f
 // A gap between the two sensors on the same pack points to a faulty thermistor. Empirical:
@@ -223,6 +229,14 @@ extern bool cfgFlip, cfgBridgeBoot;
 extern int settingsIndex, _ry;
 extern bool resetLockedBefore, resetLockedAfter, resetReread;
 extern uint8_t unlockCausesBefore, unlockCausesAfter;
+// Which Comm error screen shows. Set with state = COMM_ERROR; render() resets it once another screen shows.
+enum CommErr : uint8_t {
+  CE_NO_ANSWER,      // the pack did not answer the static read: wiring, pull-ups, seating
+  CE_READ_PARTIAL,   // it answered, a later read did not (e.g. the tail of the live read, #94)
+  CE_WRITE_PARTIAL,  // the unlock refused a frame with missing bytes: nothing written (#93)
+  CE_PACK_CHANGED,   // the fresh frame before the write differs, none missing: nothing written
+};
+extern CommErr commError;
 
 // Encoder + secondary "back" button (PocketOBI.ino)
 extern RotaryEncoder *encoder;

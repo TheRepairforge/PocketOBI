@@ -172,6 +172,12 @@ const char* const STRTAB_RU[] = {
   /*S_W_F0513_UNVALIDATED*/   "Чип F0513: разблок. не гарантир.", // EN: "F0513 chip: unlock may not hold."
   /*S_EST_CYCLES*/            "рассчитано по циклам", // EN: "est. from cycles" (kmklpd-maker, #37)
   /*S_DEG_C*/                 nullptr, // EN: "C"
+  /*S_W_READ_PARTIAL*/        "НЕПОЛНОЕ ЧТЕНИЕ", // EN: "READ INCOMPLETE"
+  /*S_SUB_NOT_WRITTEN*/       "В батарею ничего не записано", // EN: "Nothing was written to the pack"
+  /*S_STEP_READ_AGAIN*/       "Снова прочитайте в Ремонте", // EN: "Read it again from Repair"
+  /*S_W_PACK_CHANGED*/        "БАТАРЕЯ ИЗМЕНИЛАСЬ", // EN: "PACK CHANGED"
+  /*S_SUB_PARTIAL_ANSWER*/    "Ответ есть, чтение не удалось", // EN: "Pack answered, a read failed"
+  /*S_STEP_READ_PACK*/        "Прочитайте батарею снова", // EN: "Read the pack again"
 };
 static_assert(sizeof(STRTAB_RU) / sizeof(STRTAB_RU[0]) == S_COUNT,
               "strings_ru.h: one entry per StrId, in enum order");

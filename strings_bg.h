@@ -172,6 +172,12 @@ const char* const STRTAB_BG[] = {
   /*S_W_F0513_UNVALIDATED*/   "Чип F0513: може да не задържи.", // EN: "F0513 chip: unlock may not hold."
   /*S_EST_CYCLES*/            "на база цикли", // EN: "est. from cycles" (KoloTest on #46, 2026-12-07)
   /*S_DEG_C*/                 nullptr, // EN: "C"
+  /*S_W_READ_PARTIAL*/        "НЕПЪЛНО ЧЕТЕНЕ", // EN: "READ INCOMPLETE" (ours, provisional)
+  /*S_SUB_NOT_WRITTEN*/       "Нищо не е записано в пакета", // EN: "Nothing was written to the pack" (ours, provisional)
+  /*S_STEP_READ_AGAIN*/       "Прочети пак от Ремонт", // EN: "Read it again from Repair" (ours, provisional)
+  /*S_W_PACK_CHANGED*/        "ПАКЕТЪТ Е ПРОМЕНЕН", // EN: "PACK CHANGED" (ours, provisional)
+  /*S_SUB_PARTIAL_ANSWER*/    "Има отговор, четенето неуспешно", // EN: "Pack answered, a read failed" (ours, provisional)
+  /*S_STEP_READ_PACK*/        "Прочети пакета отново", // EN: "Read the pack again" (ours, provisional)
 };
 static_assert(sizeof(STRTAB_BG) / sizeof(STRTAB_BG[0]) == S_COUNT,
               "strings_bg.h: one entry per StrId, in enum order");

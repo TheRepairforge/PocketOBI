@@ -176,6 +176,12 @@ const char* const STRTAB_JA[] = {
   /*S_W_F0513_UNVALIDATED*/   "F0513: 解除が維持されない場合があります", // EN: "F0513 chip: unlock may not hold."
   /*S_EST_CYCLES*/            "充電回数から推定", // EN: "est. from cycles"
   /*S_DEG_C*/                 "℃", // EN: "C"
+  /*S_W_READ_PARTIAL*/        "読み取り不完全", // EN: "READ INCOMPLETE"
+  /*S_SUB_NOT_WRITTEN*/       "パックには何も書き込んでいません", // EN: "Nothing was written to the pack"
+  /*S_STEP_READ_AGAIN*/       "修復からもう一度読み取ってください", // EN: "Read it again from Repair"
+  /*S_W_PACK_CHANGED*/        "パックが変化", // EN: "PACK CHANGED"
+  /*S_SUB_PARTIAL_ANSWER*/    "応答あり・読込失敗", // EN: "Pack answered, a read failed"
+  /*S_STEP_READ_PACK*/        "もう一度読み取ってください", // EN: "Read the pack again"
 };
 static_assert(sizeof(STRTAB_JA) / sizeof(STRTAB_JA[0]) == S_COUNT,
               "strings_ja.h: one entry per StrId, in enum order");

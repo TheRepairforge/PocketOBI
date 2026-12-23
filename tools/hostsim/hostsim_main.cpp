@@ -141,7 +141,10 @@ static const Screen SCREENS[] = {
   { "debug_raw",      [] { state = DEBUG_RAW; } },
   { "pc_bridge",      [] { state = PC_BRIDGE; bridgeActive = true; } },
   { "about",          [] { state = ABOUT; aboutEgg = 0; } },
-  { "comm_error",     [] { state = COMM_ERROR; } },
+  { "comm_error",     [] { state = COMM_ERROR; commError = CE_NO_ANSWER; } },
+  { "comm_error_partial", [] { state = COMM_ERROR; commError = CE_WRITE_PARTIAL; } },   // #93 unlock refusal
+  { "comm_error_read_partial", [] { state = COMM_ERROR; commError = CE_READ_PARTIAL; } },   // #94
+  { "comm_error_pack_changed", [] { state = COMM_ERROR; commError = CE_PACK_CHANGED; } },
   { "bl14_overview",  [] { sPack14(false); sBattery(0); } },
   { "bl14_health",    [] { sPack14(false); sBattery(1); } },
   { "bl14_identity",  [] { sPack14(false); sBattery(2); } },

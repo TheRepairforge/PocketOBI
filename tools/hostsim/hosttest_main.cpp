@@ -67,7 +67,7 @@ static void f0513Pack(uint8_t lo, uint8_t hi) {       // model "BL<hi><lo>" from
 }
 static void begin(const char *name) {
   g_case = name; printf("- %s\n", name);
-  fakepackClear(); bat = BatteryData(); cellCount = 5;
+  fakepackClear(); bat = BatteryData(); cellCount = 5; commError = CE_NO_ANSWER;
 }
 // A pack that goes silent after the F0513 id read until a 100 ms ENABLE low (fakepack.h, bench
 // 2026-12-18). ENABLE starts driven low, as setup() leaves it, so its lows are seen.
@@ -90,7 +90,7 @@ static void case36FailSafe() {
   const float c[5] = { 3.70f, 3.71f, 3.69f, 3.70f, 6.50f };
   f0513Cells(c); fakepackSet(K_F0513_T, { le16b(2972) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 4);
+  CHECK(strcmp(bat.model, "LXT 14.4V") == 0 && cellCount == 4);   // voltage-class label (#43)
   CHECK(readAllData());                                   // refresh: no id read, reads at once
   CHECK(fakepackCount(K_F0513_ID) == 1 && fakepackCount(K_CLEAR) == 0);
 }
@@ -106,7 +106,7 @@ static void case36ErrorFlagNoId() {
   const float c[5] = { 3.80f, 3.81f, 3.80f, 3.79f, 3.80f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
-  CHECK(bat.locked && strcmp(bat.model, "LXT ?") == 0);
+  CHECK(bat.locked && strcmp(bat.model, "LXT 18V") == 0);   // 5S voltage-class label (#43)
   CHECK(fakepackCount(K_F0513_ID) == 0);
 }
 static void caseHealthy() {
@@ -156,7 +156,7 @@ static void caseIntermittentFrame() {
   const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0 && strcmp(bat.commandVersion, "") == 0);
+  CHECK(strcmp(bat.model, "LXT 18V") == 0 && strcmp(bat.commandVersion, "") == 0);   // 5S label (#43)
   CHECK(fakepackCount(K_MSG) == 3);
   CHECK(computeVerdict() == V_HEALTHY);
 }
@@ -167,6 +167,91 @@ static void caseD7Dropout() {
   fakepackSet(K_D7, { bad });
   CHECK(!readAllData());
   CHECK(computeVerdict() == V_UNKNOWN);
+}
+// #94 M2: the cells answered, the tail of the D7 reply did not. A temperature word of 0xFFFF
+// decodes to 6280 C; a healthy pack must not become a thermistor fault from a dropped tail.
+static void caseD7TailDropout() {
+  begin("D7 reply ending in 0xFF (temperatures unanswered) is no read, never a thermistor fault (#94 M2)");
+  standardPack("BL1850B");
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  Bytes tail2 = d7(c);
+  for (int i = 16; i < 29; i++) tail2[i] = 0xFF;       // second sensor and everything after it
+  fakepackSet(K_D7, { tail2 });
+  CHECK(!readAllData());
+  int g; CHECK(findHardwareFault(&g, nullptr, 0) != HW_THERMISTOR);
+  CHECK(computeVerdict() == V_UNKNOWN);
+
+  begin("D7 reply with both temperatures unanswered is no read (#94 M2)");
+  standardPack("BL1850B");
+  Bytes tail1 = d7(c);
+  for (int i = 14; i < 29; i++) tail1[i] = 0xFF;
+  fakepackSet(K_D7, { tail1 });
+  CHECK(!readAllData());
+  CHECK(computeVerdict() == V_UNKNOWN);
+
+  begin("D7 reply: trailing bytes past the temperatures at 0xFF still read (#94 M2)");
+  standardPack("BL1850B");
+  Bytes tail3 = d7(c);
+  for (int i = 18; i < 29; i++) tail3[i] = 0xFF;       // fields the firmware does not decode
+  fakepackSet(K_D7, { tail3 });
+  CHECK(readAllData());
+  CHECK(computeVerdict() == V_HEALTHY);
+
+  // Same word on the F0513 cell fallback of a standard pack: D7 silent, the cells answer on
+  // CC 31..35, the temperature read CC 52 does not. Not an F0513 pack, so thermistorFault() reads it.
+  begin("D7 silent, F0513 fallback cells answer, temperature unanswered -> no read (#94 M2)");
+  standardPack("BL1850B");
+  f0513Cells(c);                                         // K_D7 and K_F0513_T stay silent
+  CHECK(!readAllData());
+  CHECK(computeVerdict() == V_UNKNOWN);
+
+  // A marginal tail trends to 0xFF without being all-ones, and a missed answer can read 00 00
+  // (#86): neither is a temperature, both were a thermistor verdict (firmware review of M2).
+  begin("D7 second sensor word 0xFDE8 (trending to FF) -> no read (#94 M2)");
+  standardPack("BL1850B");
+  Bytes nearFF = d7(c); nearFF[16] = 0xE8; nearFF[17] = 0xFD;
+  fakepackSet(K_D7, { nearFF });
+  CHECK(!readAllData());
+  CHECK(computeVerdict() == V_UNKNOWN);
+
+  begin("D7 first sensor word 00 00 (missed answer) -> no read (#94 M2)");
+  standardPack("BL1850B");
+  Bytes zero = d7(c); zero[14] = 0; zero[15] = 0;
+  fakepackSet(K_D7, { zero });
+  CHECK(!readAllData());
+  CHECK(computeVerdict() == V_UNKNOWN);
+
+  begin("D7 sensor pinned at -30 C (dead NTC) still reads as a thermistor fault (#94 M2 control)");
+  standardPack("BL1850B");
+  fakepackSet(K_D7, { d7(c, -30.0f, 23.0f) });
+  CHECK(readAllData());
+  { int g; CHECK(findHardwareFault(&g, nullptr, 0) == HW_THERMISTOR); }
+
+  begin("D7 silent, F0513 fallback, temperature 00 00 -> no read (#94 M2)");
+  standardPack("BL1850B");
+  f0513Cells(c);
+  fakepackSet(K_F0513_T, { Bytes{ 0x00, 0x00 } });
+  CHECK(!readAllData());
+  CHECK(computeVerdict() == V_UNKNOWN);
+
+  // A genuine F0513 pack: its temperature gates nothing (thermistorFault() skips F0513), so a
+  // silent CC 52 must not cost the whole read; the temperature is shown as unknown instead.
+  begin("genuine F0513 pack, CC 52 silent -> still reads, no thermistor verdict (#94 M2)");
+  f0513Pack(0x30, 0x18);
+  f0513Cells(c);
+  fakepackSet(K_F0513_T, { Bytes{ 0xFF, 0xFF } });
+  CHECK(readAllData());
+  CHECK(strcmp(bat.commandVersion, "F0513") == 0);
+  CHECK(!bat.tempCellValid);
+  { int g; CHECK(findHardwareFault(&g, nullptr, 0) != HW_THERMISTOR); }
+
+  begin("D7 silent, F0513 fallback with its temperature -> reads (#94 M2 control)");
+  standardPack("BL1850B");
+  f0513Cells(c);
+  fakepackSet(K_F0513_T, { le16b(2972) });
+  CHECK(readAllData());
+  CHECK(fabsf(bat.tempCell - 24.05f) < 0.1f && !bat.boardTempValid);
+  CHECK(computeVerdict() == V_HEALTHY);
 }
 static void caseSenseWire() {
   begin("standard pack, cell 3 at 0 V on every read: sense-wire fault");
@@ -184,7 +269,7 @@ static void case43Bl1440() {
   const float c[5] = { 3.70f, 3.71f, 3.69f, 3.70f, 6.50f };
   f0513Cells(c); fakepackSet(K_F0513_T, { le16b(2972) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0);
+  CHECK(strcmp(bat.model, "LXT 14.4V") == 0);            // 4S voltage-class label (#43)
   CHECK(cellCount == 4 && packReadOnly());
   CHECK(near(bat.packVoltage, 14.80f));
   CHECK(fakepackCount(K_CLEAR) == 0);                     // CLEARs only on an F0513 pack
@@ -232,7 +317,21 @@ static void case36NoiseId() {
   const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
+  CHECK(strcmp(bat.model, "LXT 18V") == 0 && cellCount == 5);   // 5S voltage-class label (#43)
+}
+static void case43AmbiguousFifth() {
+  // #43/D64: a silent-model pack whose fifth cell reads ~0 is ambiguous — it could be a 4S pack,
+  // or a 5S pack with a broken cell-5 sense line. We must NOT assert "LXT 18V" there: the model
+  // stays "LXT ?", and the sense-wire fault still speaks.
+  begin("#43 silent model, fifth cell ~0: ambiguous -> stays LXT ?, sense-wire fault");
+  latchPack();
+  standardPack(nullptr);
+  fakepackSet(K_F0513_ID, { Bytes{ 0x7A, 0x03 } });      // id read noise -> no BL18 model
+  const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 0.00f };
+  fakepackSet(K_D7, { d7(c) });
+  CHECK(readAllData());
   CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 5);
+  int g; CHECK(findHardwareFault(&g, nullptr, 0) == HW_SENSE_WIRE && g == 5);
 }
 static void caseIdentified18vHighCell5() {
   begin("identified BL1830B, D7 silent, fifth reading 7.4 V -> rejected read, not 4S (2.9.1)");
@@ -344,7 +443,7 @@ static void case36UnlockArmOnce() {
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0);                 // charger-locked: no id read before an unlock (2.10.2)
+  CHECK(strcmp(bat.model, "LXT 18V") == 0);               // charger-locked: no id read before an unlock (2.10.2); 5S label (#43)
   CHECK(fakepackCount(K_F0513_ID) == 0 && fakepackCount(K_CLEAR) == 0);
   unlockRepair(progressRedraw);
   CHECK(fakepackCount(K_CLEAR) == 1);
@@ -423,6 +522,7 @@ static void caseM1PartialTailOnlyNoWrite() {
   fakepackSet(K_D7, { d7(c) });
   runRepairFlow();
   CHECK(!frameWritten());
+  CHECK(state == COMM_ERROR && commError == CE_WRITE_PARTIAL);   // its own screen, not "no response" (#93)
 }
 static void caseM1PartialOnFreshRead() {
   begin("M1: frame whole on the diagnosis, partial on the re-read before the write -> no write");
@@ -435,7 +535,7 @@ static void caseM1PartialOnFreshRead() {
   fakepackSet(K_D7, { d7(c) });
   runRepairFlow();
   CHECK(!frameWritten());
-  CHECK(state == COMM_ERROR);
+  CHECK(state == COMM_ERROR && commError == CE_WRITE_PARTIAL);   // #93
 }
 static void caseM1HoleInHeadOnFreshRead() {
   begin("M1: re-read before the write differs from the diagnosis (bytes 10..12 FF) -> no write");
@@ -448,7 +548,51 @@ static void caseM1HoleInHeadOnFreshRead() {
   fakepackSet(K_D7, { d7(c) });
   runRepairFlow();
   CHECK(!frameWritten());
-  CHECK(state == COMM_ERROR);
+  CHECK(state == COMM_ERROR && commError == CE_WRITE_PARTIAL);   // #93
+}
+static void caseFreshFrameChanged() {
+  begin("re-read before the write differs from the diagnosis, no byte missing -> no write, 'pack changed'");
+  Bytes diag = msgFrame(127, true), fresh = msgFrame(128, true);   // one more charge counted, still whole
+  fakepackSet(K_ROM, { rom() });
+  fakepackSet(K_MSG, { diag, fresh });
+  fakepackSet(K_MODEL, { ascii("BL1850B", 16) });
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  fakepackSet(K_D7, { d7(c) });
+  runRepairFlow();
+  CHECK(!frameWritten());
+  CHECK(state == COMM_ERROR && commError == CE_PACK_CHANGED);   // not "read incomplete": nothing was missing
+}
+// #94 (P4): the pack answered the static read, the tail of its live read did not. Not "no response /
+// check wiring": the wiring works. Every screen that reads says so.
+static Bytes d7Tail(const float *c) { Bytes b = d7(c); for (int i = 16; i < 29; i++) b[i] = 0xFF; return b; }
+static void caseReadPartialScreens() {
+  const float c[5] = { 3.95f, 3.96f, 3.94f, 3.95f, 3.96f };
+  begin("Battery: live-read tail unanswered -> 'read incomplete', not 'no response'");
+  standardPack("BL1850B");
+  fakepackSet(K_D7, { d7Tail(c) });
+  state = LAUNCHER; activate(LAUNCHER, 0);
+  CHECK(state == COMM_ERROR && commError == CE_READ_PARTIAL);
+
+  begin("Repair: live-read tail unanswered -> 'read incomplete'");
+  standardPack("BL1850B", true);
+  fakepackSet(K_D7, { d7Tail(c) });
+  state = LAUNCHER; activate(LAUNCHER, 1);
+  CHECK(state == COMM_ERROR && commError == CE_READ_PARTIAL);
+
+  begin("Battery refresh: second live read's tail unanswered -> 'read incomplete'");
+  standardPack("BL1850B");
+  fakepackSet(K_D7, { d7(c), d7Tail(c) });
+  state = LAUNCHER; activate(LAUNCHER, 0);
+  CHECK(state == BATTERY);
+  activate(BATTERY, 0);
+  CHECK(state == COMM_ERROR && commError == CE_READ_PARTIAL);
+
+  begin("Unlock: the re-read before the write loses its tail -> no write, 'read incomplete'");
+  standardPack("BL1850B", true);
+  fakepackSet(K_D7, { d7(c), d7Tail(c) });
+  runRepairFlow();
+  CHECK(!frameWritten());
+  CHECK(state == COMM_ERROR && commError == CE_READ_PARTIAL);
 }
 static void caseM1RealFramesStillUnlock() {
   for (int n = 0; n < 3; n++) {
@@ -491,22 +635,56 @@ static void caseM3HealthyUnlocks() {
   CHECK(state == UNLOCK_RESULT);
 }
 
+// DATA held low (no pull-up, or a short to GND) reads 00 everywhere: nobody answered.
+static void caseDataLow() {
+  begin("DATA stuck low reads 00 everywhere: No response with the wiring advice, not a partial read");
+  const Bytes low(40, 0x00);
+  for (const char *k : { K_ROM, K_MSG, K_MODEL, K_D7, K_F0513_ID, K_F0513_T }) fakepackSet(k, { low });
+  for (const char *k : K_VCELL) fakepackSet(k, { low });
+  CHECK(!readAllData());
+  CHECK(!readAnswered);
+  state = LAUNCHER;
+  activate(LAUNCHER, 1);
+  CHECK(state == COMM_ERROR && commError == CE_NO_ANSWER);
+}
+// One missed CC 52 answer must not fail the read, nor put the pack on the id-read skip list.
+static void case36MissedTemp() {
+  begin("#36 hybrid: one missed temperature answer is asked again, the pack keeps BL1830");
+  latchPack();
+  standardPack(nullptr);
+  fakepackSet(K_ROM, { Bytes{ 14, 3, 9, 0x13, 0x00, 0x00, 0x00, 0x77 } });   // its own ROM id
+  fakepackSet(K_F0513_ID, { Bytes{ 0x30, 0x18 } });
+  const float c[5] = { 3.45f, 3.45f, 3.46f, 3.45f, 3.45f };
+  for (Bytes missed : { silent(2), Bytes{ 0x00, 0x00 } }) {
+    f0513Cells(c); fakepackSet(K_F0513_T, { missed, le16b(2972) });
+    for (int i = 0; i < 2; i++) {
+      CHECK(readAllData());
+      CHECK(strcmp(bat.model, "BL1830") == 0);
+      CHECK(bat.tempCellValid && near(bat.tempCell, 24.05f));
+    }
+  }
+}
 static void caseNoPack() {
   begin("no pack on the bus");
   CHECK(!readAllData());
   CHECK(!bat.valid && computeVerdict() == V_UNKNOWN);
+  state = LAUNCHER;
+  activate(LAUNCHER, 1);                          // Repair with nothing on the bus
+  CHECK(state == COMM_ERROR && commError == CE_NO_ANSWER); // the plain "no response" screen (#93)
 }
 
 int main() {
   printf("PocketOBI host decode tests (fakepack)\n");
   caseHealthy(); caseChargerLocked(); caseErrorFlagOnly(); caseIntermittentFrame(); caseD7Dropout(); caseSenseWire();
   case43Bl1440(); case54F0513ReadRegression(); case36HybridModel(); case36NoiseId(); case36ErrorFlagNoId(); case36FailSafe();
+  case43AmbiguousFifth(); caseD7TailDropout();
   caseIdentified18vHighCell5();
   case86MissedAnswer(); case86RealZero(); case86HalfAnswer(); case86AllZero();
   case41ReleasedDuringScreen(); case41PowerCycleKept(); case41UnlockHeld(); case36UnlockArmOnce(); case41BootReleased(); case88BridgeGapHeld();
   caseM1PartialFrameNoWrite(); caseM1PartialTailOnlyNoWrite(); caseM1PartialOnFreshRead(); caseM1HoleInHeadOnFreshRead(); caseM1RealFramesStillUnlock();
   caseM3HwFaultOnFreshRead(); caseM3HealthyUnlocks();
-  caseNoPack();
+  caseFreshFrameChanged(); caseReadPartialScreens();
+  caseNoPack(); caseDataLow(); case36MissedTemp();
   printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

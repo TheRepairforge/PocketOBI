@@ -172,6 +172,12 @@ const char* const STRTAB_VI[] = {
   /*S_W_F0513_UNVALIDATED*/   "F0513: có thể không duy trì", // EN: "F0513 chip: unlock may not hold."
   /*S_EST_CYCLES*/            nullptr, // EN: "est. from cycles"
   /*S_DEG_C*/                 nullptr, // EN: "C"
+  /*S_W_READ_PARTIAL*/        "ĐỌC CHƯA ĐỦ", // EN: "READ INCOMPLETE"
+  /*S_SUB_NOT_WRITTEN*/       "Chưa ghi gì vào pin", // EN: "Nothing was written to the pack"
+  /*S_STEP_READ_AGAIN*/       "Đọc lại từ Sửa chữa", // EN: "Read it again from Repair"
+  /*S_W_PACK_CHANGED*/        "PIN ĐÃ THAY ĐỔI", // EN: "PACK CHANGED"
+  /*S_SUB_PARTIAL_ANSWER*/    "Pin trả lời, đọc bị lỗi", // EN: "Pack answered, a read failed"
+  /*S_STEP_READ_PACK*/        "Đọc lại pin", // EN: "Read the pack again"
 };
 static_assert(sizeof(STRTAB_VI) / sizeof(STRTAB_VI[0]) == S_COUNT,
               "strings_vi.h: one entry per StrId, in enum order");
