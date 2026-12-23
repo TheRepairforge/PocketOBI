@@ -302,6 +302,14 @@ bool readAllData() {
   // Upper bound (#54/#50): no 5S pack reads above 22 V; a corrupted D7 pack field (29.6 V in
   // issue #16) or an F0513 cell sum past it is a bad read, never a tile.
   if (!liveReadPlausible(ok2)) { bat.valid = false; return false; }
+  // A silent-model pack (#43/#54) cannot give its exact model, but the cell count the read has just
+  // settled names its voltage class — 4S = 14.4 V, 5S = 18 V — which is more useful than a bare "?"
+  // and is a fact the cells prove, with no extra bus traffic and no claim about the exact model
+  // (BL1440 vs BL1430…, which lives in flash we do not read). Done here, after a plausible read and
+  // after the 4S detection in readLiveData, which keys off the exact "LXT ?". A 5S pack that gave an
+  // 18 V model on the id read (#36) is already "BL18xx" and is not touched.
+  if (strcmp(bat.model, "LXT ?") == 0)
+    strcpy(bat.model, cellCount == 4 ? "LXT 14.4V" : "LXT 18V");
   return true;
 }
 bool tempImplausible(float t) { return t < TEMP_MIN_PLAUS || t > TEMP_MAX_PLAUS; }

@@ -90,7 +90,7 @@ static void case36FailSafe() {
   const float c[5] = { 3.70f, 3.71f, 3.69f, 3.70f, 6.50f };
   f0513Cells(c); fakepackSet(K_F0513_T, { le16b(2972) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 4);
+  CHECK(strcmp(bat.model, "LXT 14.4V") == 0 && cellCount == 4);   // voltage-class label (#43)
   CHECK(readAllData());                                   // refresh: no id read, reads at once
   CHECK(fakepackCount(K_F0513_ID) == 1 && fakepackCount(K_CLEAR) == 0);
 }
@@ -106,7 +106,7 @@ static void case36ErrorFlagNoId() {
   const float c[5] = { 3.80f, 3.81f, 3.80f, 3.79f, 3.80f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
-  CHECK(bat.locked && strcmp(bat.model, "LXT ?") == 0);
+  CHECK(bat.locked && strcmp(bat.model, "LXT 18V") == 0);   // 5S voltage-class label (#43)
   CHECK(fakepackCount(K_F0513_ID) == 0);
 }
 static void caseHealthy() {
@@ -156,7 +156,7 @@ static void caseIntermittentFrame() {
   const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0 && strcmp(bat.commandVersion, "") == 0);
+  CHECK(strcmp(bat.model, "LXT 18V") == 0 && strcmp(bat.commandVersion, "") == 0);   // 5S label (#43)
   CHECK(fakepackCount(K_MSG) == 3);
   CHECK(computeVerdict() == V_HEALTHY);
 }
@@ -184,7 +184,7 @@ static void case43Bl1440() {
   const float c[5] = { 3.70f, 3.71f, 3.69f, 3.70f, 6.50f };
   f0513Cells(c); fakepackSet(K_F0513_T, { le16b(2972) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0);
+  CHECK(strcmp(bat.model, "LXT 14.4V") == 0);            // 4S voltage-class label (#43)
   CHECK(cellCount == 4 && packReadOnly());
   CHECK(near(bat.packVoltage, 14.80f));
   CHECK(fakepackCount(K_CLEAR) == 0);                     // CLEARs only on an F0513 pack
@@ -232,7 +232,7 @@ static void case36NoiseId() {
   const float c[5] = { 3.70f, 3.71f, 3.70f, 3.69f, 3.70f };
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0 && cellCount == 5);
+  CHECK(strcmp(bat.model, "LXT 18V") == 0 && cellCount == 5);   // 5S voltage-class label (#43)
 }
 static void caseIdentified18vHighCell5() {
   begin("identified BL1830B, D7 silent, fifth reading 7.4 V -> rejected read, not 4S (2.9.1)");
@@ -344,7 +344,7 @@ static void case36UnlockArmOnce() {
   fakepackSet(K_D7, { d7(c) });
   CHECK(readAllData());
   CHECK(readAllData());
-  CHECK(strcmp(bat.model, "LXT ?") == 0);                 // charger-locked: no id read before an unlock (2.10.2)
+  CHECK(strcmp(bat.model, "LXT 18V") == 0);               // charger-locked: no id read before an unlock (2.10.2); 5S label (#43)
   CHECK(fakepackCount(K_F0513_ID) == 0 && fakepackCount(K_CLEAR) == 0);
   unlockRepair(progressRedraw);
   CHECK(fakepackCount(K_CLEAR) == 1);

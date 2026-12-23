@@ -6,6 +6,17 @@ Versioning follows [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH
 The version is defined in `pocketobi.h` as `FW_VERSION` and shown
 on the boot splash and the About screen.
 
+## [2.10.3] - unreleased
+
+### Changed
+- **Packs that read as "LXT ?" now show their voltage class instead** (#43, #54, @yukonx). These are older
+  packs that answer the main frame but return no text model and whose exact model cannot be read. PocketOBI
+  already works out whether such a pack is a 4-cell 14.4 V pack or a 5-cell 18 V pack from the cells it reads,
+  so it now says so: **"LXT 14.4V"** for a 14.4 V pack (like the BL1440) and **"LXT 18V"** for an 18 V one,
+  rather than a bare "LXT ?". This is display only — it reads the pack exactly as before, adds no extra step,
+  and does not claim the precise model (BL1440 vs BL1430…), which these packs do not report. Packs that give
+  their model are unchanged, and a 14.4 V pack stays read-only as before.
+
 ## [2.10.2] - 2026-12-18
 
 ### Added
