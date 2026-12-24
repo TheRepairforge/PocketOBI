@@ -6,164 +6,121 @@
 
 [![Release](https://img.shields.io/github/v/release/TheRepairforge/PocketOBI?label=release&color=2f81f7)](https://github.com/TheRepairforge/PocketOBI/releases)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm--NC--1.0.0-blue)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-ESP32--C3%20%7C%20CYD%20%7C%20ES3C28P-lightgrey)](#hardware)
+[![Platform](https://img.shields.io/badge/platform-ESP32--C3%20%7C%20CYD%20%7C%20ES3C28P-lightgrey)](#wiring)
 [![Build with](https://img.shields.io/badge/build-Arduino%20%7C%20PlatformIO-blue)](#build--flash)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support%20the%20project-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/therepairforge)
 
-[Website](https://therepairforge.github.io/pocketobi/) · [Platform family](#platform-family) · [Watch it in action](#-watch-it-in-action) · [Status](#project-status) · [Features](#features) · [Hardware](#hardware) · [Build & flash](#build--flash) · [License](#license)
+[Website](https://therepairforge.github.io/makita-lxt/) · [What it does](#what-it-does) · **[Build guide](docs/BUILD_GUIDE.md)** · [Parts](#parts) · [Status](#status) · [The verdict](#the-verdict) · [Wiring](#wiring) · [Unlock](#unlock--repair) · [Enclosure](#enclosure) · [Build](#build--flash) · [License](LICENSE)
 
 </div>
 
 ---
 
-It reads cell voltages, temperatures, charge count and error/lock state, and
-can reset false BMS lockouts to rescue packs that are still good.
+A handheld reader for **Makita LXT** battery packs: a small box with a screen, no PC needed. It shows cell voltages,
+temperatures, charge count and lock state, and ends in one verdict, so a still-good pack held back by a false lockout
+is not thrown away, while a real fault is reported honestly.
 
-PocketOBI is a standalone **OBI client**: it speaks the same Makita OneWire
-protocol documented by the [Open Battery Information](https://github.com/mnh-jansson/open-battery-information)
-project, but as a self-contained handheld device with a TFT screen and a
-rotary encoder instead of a computer.
+**→ Want one? [Build it with the step-by-step guide](docs/BUILD_GUIDE.md).**
 
-Created by **The Repair Forge** — website: https://therepairforge.github.io/ — follow the build on YouTube:
-https://www.youtube.com/channel/UCQL_-pcIEkrDPyljl3QPzcw
+It is a standalone client for the Makita protocol documented by
+[Open Battery Information](https://github.com/mnh-jansson/open-battery-information) (Martin Jansson, MIT).
 
-If it saved one of your packs, you can support the project on [Ko-fi](https://ko-fi.com/therepairforge).
+> **Not affiliated with or endorsed by Makita.** "Makita", "LXT" and the BL model names are trademarks of their
+> owner, used here only to describe pack compatibility.
 
-## Platform family
+## What it does
 
-PocketOBI started on Makita LXT (18V) — this repo — and is growing into a small
-family of standalone readers, one per battery platform. Same hardware/UI
-approach, same protocol-first philosophy; each platform has its own pack
-connector, protocol and decode tables.
+[![PocketOBI v2 on YouTube](https://img.youtube.com/vi/8Qe2dTXrJ8g/maxresdefault.jpg)](https://youtu.be/8Qe2dTXrJ8g)
 
-| Platform | Tag | Status |
+[**Your Makita battery remembers everything you did to it!**](https://youtu.be/8Qe2dTXrJ8g): the tool at work, and how
+to build it. The first video, [three locked batteries](https://youtu.be/57KsQQ7-Qd0), explains how it all started.
+
+- **Reads** the pack: each cell, both temperatures, charge count, wear counters, model, date and serial number.
+- **Decides:** one verdict, in colour, and what to do next.
+- **Unlocks** a pack held back by a false lockout, after a confirmation, then reads it again to check.
+- **Connects to a PC** when you want one: it doubles as a USB adapter for Open Battery Information or PackScope.
+
+## Build one
+
+**→ [The build guide](docs/BUILD_GUIDE.md)**: every step in order, from bare board to first reading, with a check
+at the end of each step. Three paths: the carrier board with its printed case, a CYD, or an ES3C28P.
+
+- **To print or keep offline:** the same guide as a [PDF](https://github.com/TheRepairforge/PocketOBI/releases/download/v2.10.3/PocketOBI-Makita-Build-Guide.pdf).
+- **How to build it, on video:** [from parts to first power-up](https://youtu.be/8Qe2dTXrJ8g?t=238).
+- **Flash it from your browser** (Chrome or Edge on a computer): <https://therepairforge.github.io/pocketobi/#flash>
+- **A pack that does not read?** [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
+- **On a PC:** [PackScope](https://github.com/TheRepairforge/PackScope/releases/latest) reads packs over the PC bridge
+  and keeps a history of every reading.
+- Support the project: [Ko-fi](https://ko-fi.com/therepairforge).
+
+> ⚠️ **Safety first.** These packs contain lithium cells and up to about 21 V on `B+`. **Never connect `B+` to the
+> ESP32.** The unlock only helps a pack whose cells are actually healthy: forcing a pack with a bad cell back
+> into service is a fire risk. Use this tool at your own risk.
+
+## Parts
+
+The AliExpress and FNIRSI links below are affiliate links: buying through them supports the project, at no extra
+cost to you. The [build guide](docs/BUILD_GUIDE.md) says which part goes where.
+
+**Carrier board (path A)**
+- The board: [PocketOBI Makita carrier on PCBWay](https://www.pcbway.com/project/shareproject/PocketOBI_Makita_18V_LXT_battery_diagnostic_tool_ESP32_C3_carrier_PCB_d090f32a.html) (Gerbers attached; fabricated and bench-validated)
+- [ESP32-C3 SuperMini](https://s.click.aliexpress.com/e/_c39VtIA1)
+- [2.4" ST7789 TFT + EC11 rotary encoder](https://s.click.aliexpress.com/e/_c3gDEVBj) module
+- [JST-PH 6-pin connector](https://s.click.aliexpress.com/e/_c3kkkGFF); optional [2-pin screw terminal, 3.5 mm](https://s.click.aliexpress.com/e/_c3J44jCH)
+
+**Other boards:** a CYD (path B) or an ES3C28P (path C) replaces all four.
+
+**Battery side** (every board)
+- Two [470 Ω resistors](https://s.click.aliexpress.com/e/_c3J3db6b)
+- [Makita battery connector](https://s.click.aliexpress.com/e/_c3kjHXSd), with its six-wire lead
+- One flat male terminal, [7.8 mm](https://s.click.aliexpress.com/e/_c3p1OCxj) or [6.3 mm](https://s.click.aliexpress.com/e/_c4aShGcH)
+
+**Case** (carrier board)
+- The printed case: see [Enclosure](#enclosure)
+- Eight [M3 brass threaded inserts](https://s.click.aliexpress.com/e/_c3JQ7a4D), M3 × L5 × OD4, and [M3 screws](https://s.click.aliexpress.com/e/_c37s8yDR): six of 16 mm, two of 10 mm
+
+**Tools**
+- A soldering iron with a fine tip ([FNIRSI HS-03, portable](https://www.fnirsi.com/products/hs-03?sca_ref=12258778.elt3r1xkqk7sL7sV&utm_source=af&utm_medium=12258778&utm_campaign=standard-affiliate-commission)), [solder](https://s.click.aliexpress.com/e/_c4BJj91Z), [flux](https://s.click.aliexpress.com/e/_c322KCTX)
+- A [multimeter](https://s.click.aliexpress.com/e/_c3dXrpSX); optional: a [crimping tool](https://s.click.aliexpress.com/e/_c3p0vHRr)
+
+## Status
+
+Validated on real **BL18xx** packs. 14.4 V packs are read only. The BMS generation is detected on its own; the older
+**F0513** type can be read, not unlocked. What changed, version by version: [CHANGELOG.md](CHANGELOG.md).
+
+| Board | Input | State |
 |---|---|---|
-| Makita LXT (18V) | ![LXT](https://img.shields.io/badge/-LXT-f4611c) | ✅ shipping — this repo |
-| Makita XGT (40V) | ![XGT](https://img.shields.io/badge/-XGT-2563eb) | 🔜 planned |
-| HiKOKI MultiVolt (BSL) | ![BSL](https://img.shields.io/badge/-BSL-16a34a) | ✅ shipping — [PocketOBI-BSL](https://github.com/TheRepairforge/PocketOBI-BSL) |
+| ESP32-C3 + 2.4" TFT + encoder | knob | the reference build |
+| [CYD](#alternative-board-cyd-esp32-2432s028r) (ESP32-2432S028R) | touch | supported |
+| [ES3C28P](#alternative-board-es3c28p-esp32-s3) (ESP32-S3) | touch | supported |
+| [ESP32-S3-DevKitC-1 + ST7796U](#alternative-board-esp32-s3-devkitc-1--st7796u--gt911-35-480x320) | touch | contributed, tested by its author |
 
-Each sibling gets its own repo once it's ready to publish; this table (and its
-own release badge) grows as they ship.
+**Languages:** English, French, German, Spanish, Polish, Russian and Bulgarian in the standard build; English, Japanese,
+Korean, Vietnamese, Simplified and Traditional Chinese in the [Asia build](#asia-build).
+**The Korean text is still a first draft that no native speaker has reviewed.** If you read it, or want to correct
+another language, [open an issue](../../issues/new?template=translation.yml), no Git needed; the rules are in
+[docs/TRANSLATING.md](docs/TRANSLATING.md).
 
-## 📺 Watch it in action
+Test reports are very welcome, especially from packs that do not read.
 
-[![PocketOBI v2 on YouTube](https://img.youtube.com/vi/8Qe2dTXrJ8g/hqdefault.jpg)](https://youtu.be/8Qe2dTXrJ8g)
+## The verdict
 
-The **v2** walkthrough — the new interface, the traffic-light verdict and the staged
-repair wizard in action:
-**https://youtu.be/8Qe2dTXrJ8g**
+One verdict, computed in one place and shown the same way on every screen. The first line that applies wins:
 
-Original build & protocol deep-dive — how it works, the reverse-engineering, and a live demo:
-**https://youtu.be/57KsQQ7-Qd0**
-
-**→ Building one? [The build guide](docs/BUILD_GUIDE.md)**: every step in order, from bare board to first reading,
-with a check at each step.
-
-## Project status
-
-Current release: see the **[latest release](https://github.com/TheRepairforge/PocketOBI/releases/latest)** and [CHANGELOG.md](CHANGELOG.md) for details.
-
-The **v2** interface: a 2×2 launcher, a paged Battery view, a
-traffic-light verdict and a staged Repair wizard, multilingual EN/FR/DE/ES, on a
-single-source build. Validated on real BL18xx packs. Since **v2.2** the same firmware
-also runs on the **CYD** (ESP32-2432S028R) with a touch UI, as an
-[alternative board](#alternative-board-cyd-esp32-2432s028r). Since **v2.3** every release ships ready-to-flash
-binaries, and since **v2.5** an [Asia build](#asia-build-日本語--한국어--help-wanted) shows the UI
-in Japanese, Korean and Vietnamese, joined by Simplified Chinese in **v2.6** and Traditional Chinese in **v2.7**. Since v2.6 it also
-runs on the [ES3C28P](#alternative-board-es3c28p-esp32-s3) (ESP32-S3, capacitive touch). Feedback and test reports
-(especially serial logs from real packs) are very welcome.
-
-> ⚠️ **Safety first.** These packs contain lithium cells and up to ~21 V on
-> B+. **Never connect B+ to the ESP32.** Resetting a BMS error only helps a
-> pack whose cells are actually healthy (a false lockout). Do **not** force a
-> pack with a genuinely bad/low cell back into service — it is a fire risk.
-> Use this tool at your own risk.
-
-## Features
-
-- **Standalone V2 interface** — a 2×2 launcher (Battery / Repair / Tools / About)
-  driven by the rotary encoder (+ a secondary back button: short = back, long = home);
-  the pack is read on demand, when you open Battery or Repair.
-- **Battery view, paged** (turn the encoder): Overview / Health / Identity.
-  - *Overview*: per-cell voltage bars (green / yellow / red), pack voltage, spread.
-  - *Health*: our own cycle-based Condition estimate, over-discharge / over-load wear
-    counters, cell min/max + spread, both temperature sensors + spread.
-  - *Identity*: model, charge count, manufacturing date, capacity, and the pack
-    **serial number** (ROM ID in Makita 16-char hex format).
-- **Traffic-light verdict** — HEALTHY (green) / UNLOCK (yellow) / POSSIBLE HW FIX
-  (orange) / HARDWARE FIX (red). One verdict, computed from a single source and shown
-  identically on the Battery tile, the screens and the Repair wizard.
-- **Repair wizard** — a staged, feasibility-first check: comms → hardware faults
-  (broken sense wire / weak group / imbalance / thermistor, each naming the group or
-  sensor) → charger lock + prognosis (a false lockout: "our unlock should hold"; a pack
-  that re-locks after the unlock has a real fault). A hardware fault blocks the unlock;
-  the prognosis reads as guidance, never a guarantee.
-- **Unlock / repair** — rewrites the frame to lift a *false* charger lockout on a
-  pack whose cells are healthy: clears the charger-lock nybble, recomputes the
-  charger-validated checksums, writes the frame back. Never forces a genuinely bad
-  pack back into service. See below.
-- **Error reset** with before → after feedback (full test-mode + power-cycle sequence).
-- Automatic detection of standard vs older **F0513** BMS generations.
-- **Multilingual UI** — English, French, German, Spanish, Polish, Russian, Bulgarian; Japanese, Korean, Vietnamese,
-  Simplified and Traditional Chinese in the Asia build (see below).
-- **PC bridge mode** — acts as a USB↔OneWire adapter (drop-in ArduinoOBI), so a desktop
-  app works through PocketOBI: the original *Open Battery Information* app, or our own
-  companion **[PackScope](https://github.com/TheRepairforge/PackScope)** — saved history,
-  a health estimate and a guided repair workflow. Dual use: standalone tester **and** PC adapter.
-- Tools: pack LED test, error reset, raw debug view (ROM ID + message frame).
-
-## Asia build: 日本語 / 한국어 — help wanted
-
-The **Asia build** of the firmware shows the whole UI in Japanese, Korean, Vietnamese,
-Simplified or Traditional Chinese, with English kept to find your way (Settings → Language → EN / JA / KO / VI /
-ZH / TW; French, German, Spanish, Polish, Russian and Bulgarian are in the standard build). The Japanese text was
-reviewed by a native speaker in 2.9.2 (k-suzuki959, [#48](https://github.com/TheRepairforge/PocketOBI/pull/48)).
-The Korean one is still a **first draft that no native speaker has reviewed**: expect stiff phrasing and
-some wrong repair vocabulary. I do not read it, so I cannot judge it myself. The Vietnamese one was written
-by a Vietnamese user, without accents (the device fonts have none), and the Chinese one by a
-Chinese user ([issue #29](https://github.com/TheRepairforge/PocketOBI/issues/29)).
-
-**If you read Korean (or Japanese, for a second pair of eyes) and work on power tools or batteries, I would
-love your help.** Each language is one file, [`strings_ja.h`](strings_ja.h) and [`strings_ko.h`](strings_ko.h):
-one line per message, with the English next to it. Open a pull request, or an
-[issue](../../issues/new?template=translation.yml) with corrections, no Git needed. You can see
-your text on every screen without a board with [`tools/hostsim`](tools/hostsim/README.md).
-Rules and details: [docs/TRANSLATING.md](docs/TRANSLATING.md).
-
-Build it with `pio run -e esp32-c3-asia` (or `cyd-asia`), or in the Arduino IDE by putting
-`#define ENABLE_CJK 1`, `#define ENABLE_EU 0` and `#define ENABLE_VI 1` in a local `board_local.h`
-next to the sketch. Since v2.7.1 each Asian language can be left out on its own: for example
-`#define ENABLE_KO 0`, `#define ENABLE_ZH 0` and `#define ENABLE_ZH_TW 0` give a smaller
-Japanese-only image (`ENABLE_JA` is the Japanese one).
-
-## Architecture
-
-[<img src="docs/architecture.png" alt="PocketOBI architecture diagram" width="480">](docs/architecture.png)
-
-*(click for full size — full-resolution file in [`docs/architecture.png`](docs/architecture.png))*
-
-From the battery up: the Makita pack speaks over a single data wire; the bundled
-**OneWire2** driver (reused from OBI) handles the custom Makita bit timings; the
-ESP32-C3 firmware is layered — protocol (frames + ENABLE, pack-type detection),
-data decode (bytes → cells / temperature / errors / lock), display (Adafruit GFX
-+ ST7789) and a small UI state machine — driving the TFT and, optionally, a USB
-PC bridge.
-
-## Hardware
-
-| Component | Notes |
+| Verdict | When |
 |---|---|
-| ESP32-C3 SuperMini | any ESP32-C3 board with native USB |
-| 2.4" SPI TFT, ST7789 (240×320) | + integrated EC11 rotary encoder module |
-| Makita BL1830 LXT adapter | clips onto the 18V pack |
-| 2 × 470 Ω resistors | pull-ups for DATA and ENABLE (4.7 kΩ also works with short wiring) |
-| USB-C power (power bank/charger) | powers the tool — NOT the battery |
+| **HARDWARE FIX** (red) | a cell under 2.0 V, more than 0.30 V between cells, or a temperature sensor stuck at an impossible value |
+| **UNLOCK** (yellow) | the charger lock is set. **RESET ERROR** when only the error flag is left; **LOCKED** on a 14.4 V pack, which is never written to |
+| **POSSIBLE HW FIX** (orange) | a cell between 2.0 and 2.5 V, or two temperature sensors more than 10 °C apart |
+| **HEALTHY** (green) | none of the above |
 
-### Wiring
+A red verdict blocks the unlock. The Repair screen names the cell group or the sensor at fault.
+
+## Wiring
+
+The [build guide](docs/BUILD_GUIDE.md) wires it step by step; these tables are the reference.
 
 [<img src="docs/wiring.png" alt="PocketOBI wiring diagram" width="560">](docs/wiring.png)
-
-*(click for full size — full-resolution file in [`docs/wiring.png`](docs/wiring.png))*
 
 **Display + encoder module (2-in-1 TFT + EC11):**
 
@@ -203,13 +160,8 @@ Notes:
 - Power the tool from **USB-C**, never from the Makita pack (B+ is 18 V, and the
   BMS can cut its own output on error).
 
-A carrier PCB has been **fabricated and bench-validated**. The fabrication files
-(Gerbers, schematic PDF, BOM) and ordering notes are in [`hardware/`](hardware/), and the
-board can be ordered in one click from its [ready-to-order PCBWay project](https://www.pcbway.com/project/shareproject/PocketOBI_Makita_18V_LXT_battery_diagnostic_tool_ESP32_C3_carrier_PCB_d090f32a.html); the
-wiring and pinout reference stays in [HARDWARE.md](HARDWARE.md).
-
-The 3D-printed enclosure is free on [Printables](https://www.printables.com/model/1833871-pocketobi-makita-18v-lxt-battery-diagnostic-tool-c), or ready to order
-without a printer from its [PCBWay project](https://www.pcbway.com/project/shareproject/PocketOBI_enclosure_3D_printed_case_for_the_Makita_18V_LXT_battery_diagnostic_cb6f891f.html).
+The carrier board routes all of this for you. Its fabrication files (Gerbers, schematic PDF, BOM) and ordering notes are in
+[`hardware/`](hardware/); the pinout reference is in [HARDWARE.md](HARDWARE.md).
 
 ### Alternative board: CYD (ESP32-2432S028R)
 
@@ -282,6 +234,38 @@ at 0x0); the web flasher has no button for it.
   also the module's DB1 and DB4 parallel data lines, unused in SPI mode: leave the module's DB pins
   unconnected. GPIO3 only matters at reset on a chip whose JTAG-select eFuse has been burnt, which a stock
   DevKitC-1 does not have.
+
+## Unlock / repair
+
+Step by step: [the build guide, step 11](docs/BUILD_GUIDE.md#11-the-unlock). What it does to the battery:
+
+Some packs refuse to charge even though their cells are healthy and balanced:
+the BMS stores a frame that trips the charger's lock. The Makita charger only
+validates **three** fields of the 32-byte frame:
+
+- **nybble 34** (byte 17, low) — the charger lock, must be `0`;
+- **CS0** (nybble 41) — `sum(nybbles 0–15) & 0x0F`;
+- **CS2** (nybble 43) — `sum(nybbles 32–40) & 0x0F`.
+
+The status byte (byte 19, e.g. `0xA5`) and the reported temperatures are **not**
+part of that check. The battery's own internal lock additionally checks **CS1**
+(nybbles 16–31, per the rosvall protocol docs), so the repair recomputes all
+three checksums. The Unlock / repair menu entry clears nybble 34, recomputes
+CS0/CS1/CS2, writes the frame back (arm → write → store) and clears the internal
+error register. The failure code (nybble 40, e.g. `0xF` = dead) is **never**
+cleared — a genuinely dead pack is not forced back into service. Manufacturing/status bytes are never touched, and if the frame
+is already valid no write is performed.
+
+> ⚠️ This **writes to the BMS flash** and is gated behind a confirmation screen.
+> It only clears a *false* charger lockout on an otherwise-healthy pack; it never
+> overrides the BMS's own fault protection. Never use it to force a pack with a
+> bad or low cell back into service.
+
+## Enclosure
+
+The 3D-printable case for the carrier board is on Printables; the STL files are not committed here:
+**[PocketOBI – Makita 18V LXT Battery Diagnostic Tool](https://www.printables.com/model/1833871-pocketobi-makita-18v-lxt-battery-diagnostic-tool-c)**.
+No printer? The same parts are a [ready-to-order PCBWay project](https://www.pcbway.com/project/shareproject/PocketOBI_enclosure_3D_printed_case_for_the_Makita_18V_LXT_battery_diagnostic_cb6f891f.html).
 
 ## Build & flash
 
@@ -368,82 +352,43 @@ There is one env per board; always pass `-e`, otherwise `pio run -t upload` buil
 flashes every env in turn. The `esp32-c3` env uses `esp32-c3-devkitm-1` (works for the
 ESP32-C3 SuperMini); change `board` in that env for a different ESP32-C3 module.
 
-## Usage
+### Asia build
 
-Power the tool over USB and connect DATA / ENABLE / GND to the pack (never B+).
-It boots to the launcher: **Battery / Repair / Tools / About**. Turn the encoder to
-select, click to open; the back button goes back, a long press returns to the launcher.
-The footer of each screen names what the inputs do there. On the CYD and the ES3C28P: tap an
-item, tap the title bar to go back.
+The Japanese, Korean, Vietnamese and Chinese screens are a separate image: `pio run -e esp32-c3-asia` (or
+`cyd-asia`), or in the Arduino IDE put `#define ENABLE_CJK 1`, `#define ENABLE_EU 0` and `#define ENABLE_VI 1` in
+`board_local.h`. Each Asian language can be left out on its own: for example `#define ENABLE_KO 0`,
+`#define ENABLE_ZH 0` and `#define ENABLE_ZH_TW 0` give a smaller Japanese-only image (`ENABLE_JA` is the Japanese one).
 
-- **Battery** reads the pack when you open it. Turn to change page (Overview / Health /
-  Identity), click to read again. Until a pack has been read, the launcher tile shows
-  "NO PACK"; after a read it shows the pack voltage and the verdict.
-- **Repair** reads the pack and shows the diagnosis. If there is a lockout to clear and
-  no hardware fault, it asks "Unlock pack?" before anything is written: click confirms,
-  turning cancels.
-- **Tools** has two pages: PC bridge, Debug / raw, Settings; then Pack LEDs on, Pack LEDs
-  off, Reset error (marked "Write": they send a command to the pack).
+## How it works
 
-"Comm error" (NO RESPONSE) means the pack did not answer: check the DATA wiring, the
-pull-ups and GND, and re-seat the pack. A pack that never answers (all-`0xFF`) has a
-dead BMS or is not an OBI-compatible pack.
+[<img src="docs/architecture.png" alt="PocketOBI architecture diagram" width="480">](docs/architecture.png)
 
-Trouble reading a pack, or connecting the PC bridge? See
-**[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** — a step-by-step guide to wiring,
-no-comms and bridge-connection faults.
+From the battery up: the Makita pack speaks over a single data wire; the bundled
+**OneWire2** driver (reused from OBI) handles the custom Makita bit timings; the
+ESP32-C3 firmware is layered — protocol (frames + ENABLE, pack-type detection),
+data decode (bytes → cells / temperature / errors / lock), display (Adafruit GFX
++ ST7789) and a small UI state machine — driving the TFT and, optionally, a USB
+PC bridge.
 
-## Unlock / repair
+### Temperature units
 
-Some packs refuse to charge even though their cells are healthy and balanced:
-the BMS stores a frame that trips the charger's lock. The Makita charger only
-validates **three** fields of the 32-byte frame:
+Temperatures are decoded as **1/10 K** (`T_C = raw / 10 - 273.15`), as the
+[rosvall protocol docs](https://codeberg.org/rosvall/makita-lxt-protocol) and the obi-esp32 port do. The original Open
+Battery Information app reads the same field as Celsius x100. No official Makita document states the unit, so treat
+the absolute value as approximate; the difference between the two sensors is the dependable signal.
 
-- **nybble 34** (byte 17, low) — the charger lock, must be `0`;
-- **CS0** (nybble 41) — `sum(nybbles 0–15) & 0x0F`;
-- **CS2** (nybble 43) — `sum(nybbles 32–40) & 0x0F`.
+The BMS reports two sensors over the data line, "Sensor 1" and "Sensor 2" in the original protocol. PocketOBI labels
+them **Cell/Board** in that order: that is our own observation, not a Makita document.
 
-The status byte (byte 19, e.g. `0xA5`) and the reported temperatures are **not**
-part of that check. The battery's own internal lock additionally checks **CS1**
-(nybbles 16–31, per the rosvall protocol docs), so the repair recomputes all
-three checksums. The Unlock / repair menu entry clears nybble 34, recomputes
-CS0/CS1/CS2, writes the frame back (arm → write → store) and clears the internal
-error register. The failure code (nybble 40, e.g. `0xF` = dead) is **never**
-cleared — a genuinely dead pack is not forced back into service. Manufacturing/status bytes are never touched, and if the frame
-is already valid no write is performed.
+## Platform family
 
-> ⚠️ This **writes to the BMS flash** and is gated behind a confirmation screen.
-> It only clears a *false* charger lockout on an otherwise-healthy pack; it never
-> overrides the BMS's own fault protection. Never use it to force a pack with a
-> bad or low cell back into service.
+One standalone reader per battery platform, each in its own repo: same approach, its own protocol.
 
-## Note on temperature units
-
-Temperatures are decoded as **1/10 K** (`T_C = raw / 10 - 273.15`). This is now
-corroborated by four independent sources: the
-[rosvall protocol docs](https://codeberg.org/rosvall/makita-lxt-protocol), the
-obi-esp32 encoding, and both sides of the
-[m5din-makita](https://github.com/no-body-in-particular/m5din-makita) fork — its
-reader (`(raw / 10) - 273.15`) *and* its BMS emulator (`(T_C + 273.15) * 10`).
-The original Open Battery Information app decodes the same field as
-**Celsius x100**; that appears to be the outlier. The unit is still not stated in
-any official Makita document, so treat the absolute value as approximate, but the
-1/10 K interpretation is the well-supported one. The dependable signal is *relative*: the
-two sensors are shown side by side (e.g. `28/31`, and in red when a value is
-implausible), so a reading that is far off or that disagrees strongly with the
-other flags a likely faulty thermistor.
-
-The two sensors are reported by the BMS over the data line (there is **no
-separate thermistor pin** on the connector). The original protocol simply labels
-them **"Sensor 1"** and **"Sensor 2"**. PocketOBI treats sensor 1 as the cell sensor
-and sensor 2 as the board (MOSFET) sensor, and labels them **Cell/Board** in that
-order. That identification is our own observation, not a Makita document, and the
-exact placement of the sensors on the BMS board is not known.
-
-## Versioning
-
-See [CHANGELOG.md](CHANGELOG.md). The current version is shown on the
-boot splash and the About screen, and defined as `FW_VERSION` in `pocketobi.h`.
+| Platform | Tag | Status |
+|---|---|---|
+| Makita LXT (18V) | ![LXT](https://img.shields.io/badge/-LXT-f4611c) | ✅ shipping — this repo |
+| Makita XGT (40V) | ![XGT](https://img.shields.io/badge/-XGT-2563eb) | 🔜 planned |
+| HiKOKI MultiVolt (BSL) | ![BSL](https://img.shields.io/badge/-BSL-16a34a) | ✅ shipping — [PocketOBI-BSL](https://github.com/TheRepairforge/PocketOBI-BSL) |
 
 ## Credits
 
