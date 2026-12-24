@@ -1,5 +1,10 @@
 # docs
 
+- **[BUILD_GUIDE.md](BUILD_GUIDE.md)**: build a PocketOBI step by step (its photos are in `img/`).
+- **[CYD_GUIDE.md](CYD_GUIDE.md)**: the CYD board in detail.
+
+## Images
+
 Images referenced by the main [README](../README.md).
 
 Place these two files here, with **exactly** these names:

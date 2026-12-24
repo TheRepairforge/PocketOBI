@@ -56,6 +56,9 @@ repair wizard in action:
 Original build & protocol deep-dive — how it works, the reverse-engineering, and a live demo:
 **https://youtu.be/57KsQQ7-Qd0**
 
+**→ Building one? [The build guide](docs/BUILD_GUIDE.md)**: every step in order, from bare board to first reading,
+with a check at each step.
+
 ## Project status
 
 Current release: see the **[latest release](https://github.com/TheRepairforge/PocketOBI/releases/latest)** and [CHANGELOG.md](CHANGELOG.md) for details.
