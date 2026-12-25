@@ -15,7 +15,7 @@ the reference value and may also work with the PCB's short/clean traces — keep
 DATA pull-up (R1) low if reads are flaky.
 
 The two active parts (ESP32-C3 SuperMini and the ST7789 + EC11 module) are
-ready-made boards. The PCB is just a **carrier**: it sockets both modules,
+ready-made boards. The PCB is just a **carrier**: both modules are soldered on it, and it
 carries the two pull-up resistors, and breaks out the battery connector.
 
 > ⚠️ **Safety:** the battery's B+ (up to ~21 V) is NEVER routed on this board.
@@ -25,11 +25,9 @@ carries the two pull-up resistors, and breaks out the battery connector.
 
 | Ref | Part | Qty | Notes |
 |-----|------|-----|-------|
-| U1 | ESP32-C3 SuperMini | 1 | socketed on female headers |
-| M1 | 2.4" ST7789 TFT + EC11 encoder module | 1 | the 12-pin 2-in-1 module |
+| U1 | ESP32-C3 SuperMini | 1 | soldered on its own header pins |
+| M1 | 2.4" ST7789 TFT + EC11 encoder module | 1 | the 12-pin 2-in-1 module, soldered on its own header pins |
 | R1, R2 | 470 Ω resistor | 2 | single value for both pull-ups (see note) |
-| J1 | female header, matches U1 | 1–2 | 2.54 mm pitch |
-| J2 | female header, matches M1 | 1 | 2.54 mm pitch, 12 pins |
 | J3 | JST-PH 6-pin, board header (B6B-PH-K, top entry) | 1 | battery signal plug; only 2 pins used |
 | J4 | screw terminal 2-pin, 3.5 mm | 1 | battery GND wire from the B- terminal |
 | PCB | 2-layer | 1 | ~JLCPCB/PCBWay |
@@ -102,7 +100,9 @@ Notes:
 - Place R1/R2 next to the ESP32 GPIO3/GPIO4 pins.
 - 2-layer board: pour a GND copper fill on the bottom layer, tied to NET GND.
 - SPI speed is modest; trace lengths are not critical, just keep them tidy.
-- Socket both modules on female headers so they stay removable/repairable.
+- Solder both modules directly on the board: the printed case is designed around that height
+  (order and spacers: [build guide, step 2.4](docs/BUILD_GUIDE.md#24-solder-in-this-order)).
+  Female headers fit too and keep the modules removable, but the stack gets taller.
 
 ## KiCad quick-start (absolute beginner)
 

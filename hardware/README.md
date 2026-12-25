@@ -1,7 +1,7 @@
 # PocketOBI — hardware
 
 Fabrication files for the PocketOBI carrier PCB: a small 2-layer board that carries the
-ESP32-C3 SuperMini, the display + encoder module header, the Makita LXT battery connector
+ESP32-C3 SuperMini, the display + encoder module, the Makita LXT battery connector
 and the two pull-up resistors. **This is the board only — it does not restate the
 wiring/pinout, which lives in [`../HARDWARE.md`](../HARDWARE.md) and the main
 [README](../README.md).**
@@ -38,7 +38,7 @@ special stackup.
 | Ref | Part | Note |
 |---|---|---|
 | U1 | ESP32-C3 SuperMini | any ESP32-C3 board with native USB |
-| M1 | 1×12 pin socket, 2.54 mm | header for the 2-in-1 TFT + EC11 module |
+| M1 | 2.4" ST7789 TFT + EC11 encoder module, 12 pins | soldered on its own header pins (the CSV shows the 1×12 footprint) |
 | Battery_Interface1 | JST-PH 6-pin, vertical | to the Makita LXT adapter |
 | Battery_GND1 | 2-pin screw terminal, 3.5 mm | battery B- |
 | R1, R2 | 470 Ω resistor, THT | DATA and ENABLE pull-ups (why 470 Ω: [`../HARDWARE.md`](../HARDWARE.md)) |
@@ -48,8 +48,8 @@ hand-solderable. (R1/R2 export as a generic value `R` in the CSV; they are **470
 
 ## Assembly
 
-Solder the through-hole parts, then seat the ESP32-C3 and the display + encoder module on
-the headers. **Wiring, pinout and the DATA/ENABLE identification gotcha are in
+The ESP32-C3 and the display + encoder module are soldered directly on the board, in the order
+given by the [build guide, step 2.4](../docs/BUILD_GUIDE.md#24-solder-in-this-order). **Wiring, pinout and the DATA/ENABLE identification gotcha are in
 [`../HARDWARE.md`](../HARDWARE.md)** — not repeated here so the two never drift.
 
 ## Enclosure
