@@ -1,5 +1,5 @@
 name: Translation fix
-description: Suggest a better wording for a German, Spanish, Japanese, Korean or Vietnamese string on the PocketOBI screen
+description: Suggest a better wording for a translated string on the PocketOBI screen, or offer a new language
 title: "[XX] S_KEY"
 labels: ["translation"]
 body:
@@ -7,11 +7,11 @@ body:
     attributes:
       value: |
         Thanks for helping. The review pages on https://therepairforge.github.io/translate/ show every
-        screen and open this form already filled in. Two limits on the device screen:
-        **plain ASCII only** for German and Spanish (no accents; umlauts as ae, oe, ue, ss) and
-        **limited width** (keep close to the longest version shown today). Japanese and Korean keys
-        and text are in `strings_ja.h` and `strings_ko.h`, with the English next to each line. Every accepted fix is rendered
-        on the real screen before it ships.
+        screen in your language and open this form already filled in. **Accents are welcome**: write the text
+        as it should be read. The one limit on the device screen is **width**: keep close to the longest
+        version shown today. The rules, and which file holds which language, are in
+        [TRANSLATING.md](https://github.com/TheRepairforge/PocketOBI/blob/main/docs/TRANSLATING.md).
+        Every accepted fix is rendered on the real screen before it ships.
   - type: input
     id: language
     attributes:
